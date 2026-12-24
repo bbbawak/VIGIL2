@@ -24,6 +24,12 @@ try {
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto(base+"/login");await page.getByLabel("Operator access token").fill(token);await page.getByRole("button",{name:"Sign in"}).click();await page.waitForURL("**/sport/film");
+ // A new user with an empty roster must have a way forward using only the screen.
+ await page.getByRole("link",{name:"Add a player"}).click();await page.waitForURL("**/sport#players");
+ await page.getByPlaceholder("Player name").fill("Test Player");await page.getByPlaceholder("#",{exact:true}).fill("7");await page.getByRole("button",{name:"Add player"}).click();
+ await page.locator("#players").getByText("#7 Test Player").waitFor();
+ await page.goto(base+"/sport/film");await page.getByRole("link",{name:"#7 Test Player"}).click();await page.getByRole("heading",{name:"#7 Test Player"}).waitFor();
+ if(process.argv[3])await page.screenshot({path:process.argv[3],fullPage:true});
  const request=context.request;
  let state=await (await request.get(base+"/api/sport")).json();
  const create=await request.post(base+"/api/sport",{data:{action:"create_match",name:"Synthetic browser test"}});assert.equal(create.status(),200);state=await create.json();const match=state.state.matches.find(x=>x.name==="Synthetic browser test");assert.ok(match);
@@ -51,7 +57,7 @@ try {
  const report=process.argv[2];if(report)await page.screenshot({path:report});
  await page.goto(base+"/sport");await page.getByRole("heading",{name:"Matches"}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
  await request.post(base+"/api/auth/logout");assert.equal((await request.get(base+"/api/sport")).status(),401);
- console.log(JSON.stringify({result:"PASS",viewport:"390×844 synthetic mobile emulation",authentication:true,resumableUpload:true,privateRangePlayback:true,actualBrowserVideoPlayback:true,queuedJob:true,pauseResume:true,actualLocalDetectorFrames:job.sampled,noFabricatedEvents:true,overflow:false,logout:true,limits:"Synthetic blank scene only. No real camera, player identification or soccer accuracy measured."},null,2));
+ console.log(JSON.stringify({result:"PASS",viewport:"390×844 synthetic mobile emulation",authentication:true,newUserPath:true,resumableUpload:true,privateRangePlayback:true,actualBrowserVideoPlayback:true,queuedJob:true,pauseResume:true,actualLocalDetectorFrames:job.sampled,noFabricatedEvents:true,overflow:false,logout:true,limits:"Synthetic blank scene only. No real camera, player identification or soccer accuracy measured."},null,2));
 }finally{
  await browser?.close();
  for(const p of [worker,server]){if(p&&!p.killed){p.kill("SIGTERM");await new Promise(r=>{if(p.exitCode!==null)r();else{p.once("exit",r);setTimeout(r,2000).unref()}})}}

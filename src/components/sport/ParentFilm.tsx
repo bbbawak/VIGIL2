@@ -241,9 +241,19 @@ export function ParentFilm() {
       </div>
 
       {!player ? (
-        <p className="sport-meta" style={{ marginTop: "1rem" }}>
-          Choose your player.
-        </p>
+        snapshot.state.players.length ? (
+          <p className="sport-meta" style={{ marginTop: "1rem" }}>
+            Choose your player.
+          </p>
+        ) : (
+          <section className="sport-card" style={{ marginTop: "1rem" }}>
+            <h2>Add your player to start</h2>
+            <p className="sport-meta">Then come back here to add a game video.</p>
+            <Link className="sport-btn" style={{ display: "inline-block", marginTop: ".75rem", textDecoration: "none" }} href="/sport#players">
+              Add a player
+            </Link>
+          </section>
+        )
       ) : (
         <>
           <section className="sport-card" style={{ marginTop: "1rem" }}>
