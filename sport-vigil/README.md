@@ -8,14 +8,14 @@ VIGIL stays a property-security evidence system. Sport Vigil owns teams, rosters
 
 `SPORT_VIGIL_STATUS=PARTIAL`. Phases 1–2 are in: roster/match store, `/sport` coach UI, upload/playback, YOLO sampling hook, ledger-only stats.
 
-Pitch homography, ball-gap handling, multi-frame kit assignment, and IoU track association now exist as fail-closed engines with unit tests. They are **not** measured on a real match. ReID, jersey OCR, and automatic pass/shot detection on footage are **not** done. A synthetic green-pitch clip is for playback testing only.
+Pitch homography, ball-gap handling, multi-frame kit assignment, and IoU track association now exist as fail-closed engines with unit tests. Selected-player tracking and ball detection have since been scored on short licensed adult clips: a development clip improved with dense review, but the independent holdout matched only 1 of 14 labeled target frames and 2 of 11 ball frames at 640px (detailed records are kept outside this public repo). Nothing is validated on a full match. ReID, jersey OCR, and automatic pass/shot detection on footage are **not** done. A synthetic green-pitch clip is for playback testing only.
 
 See `STATUS.json`, `ARCHITECTURE.md`, and `contracts/SPORTS_CONTRACT.md`.
 
 ## What exists now
 
 - Organization / team / coach / player / roster / reference photos
-- Match + video source records (no decode pipeline yet)
+- Match + video source records, with checkpointed local decode and background analysis
 - Identity fusion: track ≠ player; Marengo ≠ identity
 - Possession / pass / shot **contracts** (deterministic, fail-closed)
 - Event ledger + statistics that can only come from that ledger
@@ -24,7 +24,7 @@ See `STATUS.json`, `ARCHITECTURE.md`, and `contracts/SPORTS_CONTRACT.md`.
 
 ## What is explicitly not claimed
 
-Player tracking, ReID, jersey OCR, field meters, possession on footage, pass/shot detection in video, Gemini/OpenAI live accuracy, or a coach UI.
+Player tracking, ReID, jersey OCR, field meters, possession on footage, pass/shot detection in video, or Gemini/OpenAI live accuracy. A partial coach UI exists; it is not release-ready.
 
 ## Marengo
 

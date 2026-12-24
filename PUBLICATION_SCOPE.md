@@ -2,7 +2,7 @@
 
 This is a source-only mirror of the owner's local project. The local original and its complete history are retained separately. The following source snapshots were selected for publication, not copied as raw Git history:
 
-- `main`: source commit `2222af30e3fae956257a3400f00ef1b22f50c854`
+- `main`: source commit `2222af30e3fae956257a3400f00ef1b22f50c854`, plus the sanitized `research/vision-temporal-v1` snapshot below and later documentation updates
 - `research/vision-temporal-v1`: source commit `cbb2646e742feb951ba738e094c737d092dbb07c`
 - `vigil2/target-capture-ui`: source commit `f1e8574a4c4a201f9be4efa3d73272bd885612db`
 
