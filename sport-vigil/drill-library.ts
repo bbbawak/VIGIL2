@@ -1,0 +1,48 @@
+/** Generic youth drills a coach can attach to a WORK_ON mark. The coach picks; the system does not diagnose. */
+export const DRILL_LIBRARY = [
+  {
+    id: "scan-receive",
+    name: "Shoulder check before receiving",
+    objective: "Look over the shoulder before the ball arrives.",
+    setup: "Two cones 10 yards apart, one partner passing, one partner holding up a colored card behind the receiver.",
+    instructions: "Before each pass arrives, check over the shoulder and call the card color, then receive and play back. 15 minutes.",
+    coachingPoints: ["Check early, not as the ball arrives", "Open body shape", "Call the color out loud"],
+    successMetrics: ["Color called before the touch, most reps"],
+  },
+  {
+    id: "first-touch-pressure",
+    name: "First touch away from pressure",
+    objective: "Take the first touch into space away from a defender.",
+    setup: "A 10 by 10 yard grid, one server, one passive defender behind the receiver.",
+    instructions: "Defender steps to one side. Receiver touches away from that side and dribbles out of the grid. 12 minutes.",
+    coachingPoints: ["Know where the defender is before the ball arrives", "Touch out of the feet, not under them"],
+    successMetrics: ["Exits the grid on the first touch, most reps"],
+  },
+  {
+    id: "weak-foot",
+    name: "Weak-foot wall passes",
+    objective: "Receive and pass with the weaker foot.",
+    setup: "A wall or rebounder, 5 yards away.",
+    instructions: "Weak foot only: 50 one-touch passes, then 50 two-touch receive-and-pass. 10 minutes.",
+    coachingPoints: ["Ankle locked", "Inside of the foot", "Soft first touch"],
+    successMetrics: ["Count of clean two-touch reps out of 50"],
+  },
+  {
+    id: "finishing",
+    name: "Finishing across the keeper",
+    objective: "Pick a corner and strike low and early.",
+    setup: "Goal or two cones, balls at the top of the box.",
+    instructions: "Dribble in, one look at the goal, finish low to the far side. Alternate feet. 15 minutes.",
+    coachingPoints: ["Head steady at contact", "Low and early beats hard and high"],
+    successMetrics: ["On-target count out of 20"],
+  },
+  {
+    id: "recovery-run",
+    name: "Recovery run and goal-side position",
+    objective: "Get back goal-side quickly after losing the ball.",
+    setup: "Two players, one ball, a small goal behind the defender.",
+    instructions: "Attacker starts 3 yards ahead. Defender recovers to goal-side before tackling. 10 minutes.",
+    coachingPoints: ["Sprint the line to goal, not to the ball", "Slow down and side-on when close"],
+    successMetrics: ["Gets goal-side before the shot, most reps"],
+  },
+] as const;

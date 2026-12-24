@@ -1,0 +1,3 @@
+import type {NextConfig} from "next";
+const config:NextConfig={experimental:{proxyClientMaxBodySize:"200mb"},poweredByHeader:false,async headers(){return [{source:"/:path*",headers:[{key:"X-Content-Type-Options",value:"nosniff"},{key:"Cache-Control",value:"private, no-store"},{key:"Referrer-Policy",value:"no-referrer"},{key:"X-Frame-Options",value:"DENY"},{key:"Permissions-Policy",value:"camera=(self), microphone=(), geolocation=()"}]}];}};
+export default config;

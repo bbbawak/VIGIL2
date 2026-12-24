@@ -1,0 +1,18 @@
+{
+  "VIGIL_P0_STATUS": "PARTIAL",
+  "VIGIL_FIND_STATUS": "PARTIAL",
+  "VIGIL_RELEASE_STATUS": "UNVERIFIED",
+  "VIGIL_INVESTIGATION_EXPANSION": "PARTIAL",
+  "VIGIL_VOICE": "PARTIAL",
+  "VIGIL_AGENT": "PARTIAL",
+  "VIGIL_VOICE_TEXT_PARITY": "PARTIAL",
+  "VIGIL_COMPOSITIONAL_VISUAL_QA": "PARTIAL",
+  "VIGIL_AI_SECURITY": "PARTIAL",
+  "notes": {
+    "P0": "Primitive is implemented and unit-tested. Cinema, P1/P2 relations, and real-footage QA are not the P0 bar. Do not collapse this into FIND COMPLETE.",
+    "FIND": "docs/find-benchmark/FIND_CAPABILITY_CONTRACT.json remains VIGIL_FIND_PARTIAL.",
+    "RELEASE": "Section 150 on real footage plus LIVE_CONTRACT is required. Never PASS from unit tests alone.",
+    "COMPOSITIONAL_VISUAL_QA": "count_related_entities for a posed person plus nearby/in-frame people, and describe_anchor_appearance from that crop, are implemented. Distant in-frame people are not next-to. Shirt vs hoodie is not classified. Shoe, vehicle-color, and full relational VQA remain unverified. Never PASS from parse tests or a fluent answer.",
+    "AI_SECURITY": "Gateway, kill switch (including Astra review and Realtime mint), Astra write confirm, case isolation, injection scan of OCR/filename/metadata args, process sandbox (fork worker, fail-closed, execute-time egress) exist in code. Live-app red-team, macOS seatbelt/seccomp, and full audit completeness remain UNVERIFIED. Never PASS from unit tests."
+  }
+}

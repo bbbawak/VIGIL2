@@ -1,0 +1,1 @@
+export async function POST(){return Response.json({error:"External video analysis is disabled in the private pilot."},{status:403});}
