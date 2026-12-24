@@ -8,8 +8,10 @@
     "start": "next start --hostname 127.0.0.1",
     "worker": "node --import tsx sport-vigil/analysis-worker.ts",
     "typecheck": "next typegen && tsc --noEmit --incremental false",
+    "lint": "eslint src sport-vigil",
     "test:sport": "node --import tsx --test sport-vigil/*.test.ts",
-    "verify:devices": "python3 scripts/test-device.py"
+    "verify:devices": "python3 scripts/test-device.py",
+    "test:deep-review": "python3 scripts/test-deep-review.py"
   },
   "dependencies": {
     "clsx": "^2.1.1",

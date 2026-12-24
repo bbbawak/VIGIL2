@@ -36,6 +36,7 @@ export function TapToLock({
   owners,
   confirm,
   framing,
+  overlay,
 }: {
   videoSrc: string;
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -50,6 +51,7 @@ export function TapToLock({
   /** trackId → name of the player a person identified on that track. */
   owners?: Map<string, string>;
   framing?: Framing;
+  overlay?: ReactNode;
   confirm?: { prompt: ReactNode; confirmLabel: string; busy: boolean; onConfirm: (box: Box) => void; extra?: ReactNode };
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -163,6 +165,7 @@ export function TapToLock({
             </div>
           ) : null,
         )}
+        {overlay}
       </div>
       {framing?<div className="vigil2-frame-status"><label><input type="checkbox" checked={showFrame} onChange={e=>setShowFrame(e.target.checked)}/> Suggested frame</label><p className="sport-meta" role="status">{framing.reason} Original recording unchanged.</p></div>:null}
       {showTrackIds && detections.length ? (

@@ -7,6 +7,7 @@ import { jerseyReview } from "@sport-vigil/jersey-review";
 import { trackClaims, trackLabels, trackOwners } from "@sport-vigil/track-labels";
 import { AnalysisJobPanel } from "./AnalysisJobPanel";
 import { CoachSignal } from "./CoachSignal";
+import { DeepReviewOverlay, DeepReviewPanel, useDeepReview } from "./DeepReview";
 import { IdentifyPanel, identifyTrack, playerTag } from "./IdentifyPanel";
 import { nearestFrame, TapToLock } from "./TapToLock";
 import type { AnalystAnswer } from "./types";
@@ -32,6 +33,7 @@ export function MatchDesk({ matchId }: { matchId: string }) {
 
   const match = snapshot?.state.matches.find((row) => row.id === matchId);
   const video = snapshot?.state.videoSources.find((row) => row.matchId === matchId);
+  const deep = useDeepReview(matchId, video?.id);
   const events = (snapshot?.state.events ?? []).filter((row) => row.matchId === matchId && !row.rejected);
   const detections = (snapshot?.state.detections ?? []).filter((row) => row.matchId === matchId);
   const balls = (snapshot?.state.ballDetections ?? []).filter((row) => row.matchId === matchId && row.videoSourceId===video?.id);
@@ -136,6 +138,7 @@ export function MatchDesk({ matchId }: { matchId: string }) {
               showTrackIds
               labels={labels}
               owners={owners}
+              overlay={<DeepReviewOverlay deep={deep} time={time} videoRef={videoRef}/>}
               framing={smartFrame({time,playerId:followId,people:videoDetections,balls,claims:trackClaims(snapshot.state.targetLocks??[],matchId)})}
               confirm={{
                 prompt: selectedOwner
@@ -195,6 +198,7 @@ export function MatchDesk({ matchId }: { matchId: string }) {
 
           </div>
           {video?<AnalysisJobPanel key={video.id} matchId={matchId} videoSourceId={video.id} disabled={busy} onComplete={()=>act({action:"ensure"})}/>:null}
+          {video?<DeepReviewPanel deep={deep} selected={selectedDetection} seek={seek} videoRef={videoRef}/>:null}
           {processNote ? <p className="sport-meta" style={{ marginTop: "0.6rem" }}>{processNote}</p> : null}
         </section>
 

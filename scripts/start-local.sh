@@ -5,7 +5,8 @@ umask 077
 [[ -f .env.pilot ]] || { echo "Run python3 scripts/setup-local.py /path/to/eagle first."; exit 1; }
 source .env.pilot
 command -v ffmpeg >/dev/null; command -v ffprobe >/dev/null
-[[ -f .next/BUILD_ID ]] || npm run build
+# Rebuild when there is no build or the app changed after it, so an old version is never served.
+if [[ ! -f .next/BUILD_ID ]] || [[ -n "$(find src sport-vigil package.json package-lock.json next.config.ts -type f -newer .next/BUILD_ID -print -quit)" ]]; then npm run build; fi
 export PORT="${PORT:-3000}"
 node -e 'const s=require("node:net").createServer();s.on("error",e=>{console.error("Local listener unavailable:",e.code);process.exitCode=1});s.listen(Number(process.env.PORT),"127.0.0.1",()=>s.close())' || exit 1
 RUNTIME_LOCK="$PWD/data/private-pilot-launch.lock"

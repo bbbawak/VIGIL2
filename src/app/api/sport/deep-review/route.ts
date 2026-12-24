@@ -1,0 +1,20 @@
+import { cancelDeepReview, deepReviewEnabled, getDeepReview, startDeepReview } from "@sport-vigil/deep-review";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const response = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const matchId = params.get("matchId"), videoSourceId = params.get("videoSourceId");
+  if (!matchId || !videoSourceId) return response({ error: "Match and video are required." }, 400);
+  try { return response({ enabled: deepReviewEnabled(), job: getDeepReview(matchId, videoSourceId) ?? null }); }
+  catch { return response({ error: "Deep review is not available for this video." }, 404); }
+}
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.matchId !== "string" || typeof body.videoSourceId !== "string") return response({ error: "Match and video are required." }, 400);
+  try {
+    if (body.action === "start") return response({ job: startDeepReview(body.matchId, body.videoSourceId, body.startSec, body.box) }, 202);
+    if (body.action === "cancel") return response({ job: cancelDeepReview(body.matchId, body.videoSourceId) });
+    return response({ error: "Unknown deep review action." }, 400);
+  } catch (error) { return response({ error: error instanceof Error ? error.message : "Deep review failed" }, 409); }
+}

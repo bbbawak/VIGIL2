@@ -1,0 +1,40 @@
+import importlib.util, json, tempfile, unittest
+from pathlib import Path
+def load(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), Path(__file__).with_name(name+".py")); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+deep, setup = load("deep-review"), load("setup-deep-review")
+BOX = [.5, .5, .53, .6]
+class Copies(unittest.TestCase):
+    def test_gpu_copies_always_wait(self):
+        calls = []
+        class Tensor:
+            def to(self, *a, **k): calls.append((a, k)); return self
+        class torch: pass
+        torch.Tensor = Tensor
+        deep.wait_for_copies(torch); deep.wait_for_copies(torch)
+        Tensor().to("cpu", non_blocking=True, copy=True)
+        self.assertEqual(calls, [(("cpu",), {"copy": True})])
+class GateTest(unittest.TestCase):
+    def states(self, boxes):
+        g = deep.Gate(); return [g.add(i*.25, b)["state"] for i, b in enumerate(boxes)], g.stopped
+    def test_normal_movement_is_kept(self):
+        self.assertEqual(self.states([BOX, [.52, .5, .55, .6], [.55, .51, .58, .61]]), (["FOUND"]*3, None))
+    def test_lost_player_is_never_resumed_automatically(self):
+        self.assertEqual(self.states([BOX, None, BOX, BOX]), (["FOUND", "NOT_FOUND", "UNCONFIRMED", "UNCONFIRMED"], .25))
+    def test_jump_or_size_change_stops(self):
+        self.assertEqual(self.states([BOX, [.1, .5, .13, .6]])[0], ["FOUND", "UNCONFIRMED"])
+        self.assertEqual(self.states([BOX, [.4, .3, .7, .8]])[0], ["FOUND", "UNCONFIRMED"])
+class Request(unittest.TestCase):
+    def test_limits(self):
+        ok = dict(video="/x.mp4", startSec=1, durationSec=30, box=BOX)
+        self.assertEqual(deep.request(json.dumps(ok))[2], 30)
+        for bad in (dict(durationSec=31), dict(startSec=-1), dict(box=[.5, .5, .4, .6]), dict(box=[0, 0, 2, 1]), dict(durationSec=float("nan"))):
+            with self.assertRaises(ValueError): deep.request(json.dumps({**ok, **bad}))
+class Setup(unittest.TestCase):
+    def test_enable_keeps_existing_settings(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = Path(d)/"env"; c.write_text("export A=1")
+            self.assertTrue(setup.enable(c, Path("/m"), "mps")); once = c.read_text()
+            self.assertFalse(setup.enable(c, Path("/other"), "cpu")); self.assertEqual(c.read_text(), once)
+            self.assertTrue(once.startswith("export A=1\nexport VIGIL2_DEEP_REVIEW=enabled\n")); self.assertEqual(c.stat().st_mode & 0o777, 0o600)
+if __name__ == "__main__": unittest.main()

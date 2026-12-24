@@ -13,6 +13,8 @@ python3 scripts/setup-local.py /path/to/authorized-local-runtime  # preserves ex
 npm run typecheck
 npm run test:sport
 npm run verify:devices
+npm run test:deep-review
+npm run lint
 npm run build
 PORT=3019 bash scripts/start-local.sh
 ```
@@ -27,6 +29,7 @@ Device options: `VIGIL2_INFERENCE_DEVICE=cpu` (tested), `mps`, `cuda`, `cuda:N`.
 - Existing stored video upload: checksum-validated resumable 8 MiB chunks up to 4 GiB, idempotent finish, private range playback. Real 90-minute upload/throughput at commercial scale not certified; allow headroom for staging.
 - Background checkpointed analysis (0.5/1/2 second samples, plus opt-in 0.25 second dense review for clips up to five minutes), pause/resume/retry/cancel, no incomplete publication. Local detector reads validated in-memory frames; externals disabled.
 - Tracklets are temporary observations. Name only by human review; uncertain or rejected candidates are not safe evidence. Occlusion/re-entry may require new manual anchor. The VIGIL2 framing overlay uses a unique person-confirmed track only; unknown, conflicting and missing observations return the full field. Ball candidates are explicitly unverified, not proof of possession. Original footage never altered.
+- **Deep review (experimental, off by default):** a person draws a box around one player and SAM 2.1 follows them for up to 30 seconds on this computer. It stops and asks for a new mark when the player is lost or the box jumps. Results are stored apart from identities, events and stats, and never change them. Set up with `python3 scripts/setup-deep-review.py SOURCE --enable`; it downloads nothing. Measured on two short licensed adult clips only: all 13 and all 10 labeled samples after the mark matched. Boxes in crowds differed between computers, so watch the result. No full-match, youth or ball claim.
 - Review candidates and parent-created personalized clips, coach marks, event-based statistics and highlights. Verified coach labels drive counts. Automatic pass/shot/goal/assist recognition is **not independently established**; no synthetic metric is a real soccer statistic. No unreviewed model prediction is promoted to a verified event.
 - The camera framing guide is visual and the suggested frame is a post-capture overlay; no automatic live camera control or automatic crop export is claimed.
 
@@ -40,4 +43,6 @@ node --import tsx scripts/commercial-preflight.ts
 The browser test creates a separate disposable state, synthetic recording and credentials. It tests the optimized server, real local background detector, auth/private playback and mobile rendering without accessing real footage. The long-match plan uses a low-resolution 90-minute synthetic blank recording; it does not certify processing every sample or real-match model performance. The commercial gate is intentionally BLOCKED for the single-operator build, even if tests pass.
 
 ## Launch prerequisites (not yet satisfied)
+The current detector uses Ultralytics YOLO, which is AGPL-3.0: a public or commercial launch needs an Ultralytics commercial license, compliance with the AGPL, or a different detector. Confirm training-data terms for the ReID weights too. SAM 2.1 is Apache-2.0.
+
 Authorized independently labeled youth soccer holdout with IDF1 and false-assignment metrics; small-ball precision/recall and event acceptance; real physical mobile camera checks and full 90-minute real-match throughput/cost; privacy/retention/deletion, collaboration/multi-tenant authorization, independent security and model licensing reviews; an explicitly approved persistent hosting environment. No public deployment or paid compute was created.
