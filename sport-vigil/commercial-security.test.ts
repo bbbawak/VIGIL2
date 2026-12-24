@@ -10,7 +10,7 @@ import {POST as login} from "../src/app/api/auth/login/route";
 import {POST as logout} from "../src/app/api/auth/logout/route";
 import {proxy} from "../src/proxy";
 import {NextRequest} from "next/server";
-const request=(token:string)=>new Request("http://localhost/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json","origin":"http://localhost"},body:JSON.stringify({token})});
+const request=(token:string)=>new Request("http://localhost/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json","host":"localhost","origin":"http://localhost"},body:JSON.stringify({token})});
 it("signed session expires server-side, tamper and future issue rejected, token rotation revokes",()=>{
  const old=process.env.VIGIL_OPERATOR_TOKEN;process.env.VIGIL_OPERATOR_TOKEN="private-test-operator-token-123456789";
  try{const now=100000,one=sessionValue(undefined,now),two=sessionValue(undefined,now);assert.notEqual(one,two);assert.equal(isValidSession(one,now),true);assert.equal(isValidSession(one,now+SESSION_MAX_AGE),false);assert.equal(isValidSession(one,now-1),false);assert.equal(isValidSession(one.slice(0,-1)+(one.endsWith("a")?"b":"a"),now),false);assert.equal(isValidSession("legacy",now),false);process.env.VIGIL_OPERATOR_TOKEN="rotated-private-test-token-123456789";assert.equal(isValidSession(one,now),false);}finally{if(old===undefined)delete process.env.VIGIL_OPERATOR_TOKEN;else process.env.VIGIL_OPERATOR_TOKEN=old;}

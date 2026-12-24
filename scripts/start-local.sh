@@ -20,7 +20,7 @@ cleanup(){ kill "$web_pid" "$worker_pid" 2>/dev/null || true; wait "$web_pid" "$
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-printf 'Private pilot: http://localhost:%s/login\n' "$PORT"
+printf 'Private pilot: http://127.0.0.1:%s/login\n' "$PORT"
 while kill -0 "$web_pid" 2>/dev/null && kill -0 "$worker_pid" 2>/dev/null; do sleep 1; done
 echo "A service exited; stopping the other service."
 exit 1

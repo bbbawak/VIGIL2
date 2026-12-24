@@ -10,7 +10,7 @@ const root=mkdtempSync(path.join(tmpdir(),"vigil2-browser-"));
 const token=randomBytes(32).toString("hex");
 const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,VIGIL_WORKER_TOKEN:randomBytes(32).toString("hex"),SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),YOLO_CONFIG_DIR:path.join(root,"config"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_INFERENCE_DEVICE:"cpu"};
 const port=await new Promise((resolve,reject)=>{const s=net.createServer();s.on("error",reject);s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p))})});
-const base="http://127.0.0.1:"+port;env.SPORT_VIGIL_PUBLIC_ORIGIN=base;
+const base="http://127.0.0.1:"+port;delete env.SPORT_VIGIL_PUBLIC_ORIGIN; // match start-local.sh
 let server,worker,browser;
 try {
  mkdirSync(env.YOLO_CONFIG_DIR,{recursive:true,mode:0o700});
