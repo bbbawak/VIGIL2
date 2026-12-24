@@ -68,7 +68,7 @@ export function extractJobFrame(storagePath: string, atSecond: number): string |
 
 export function sampleTimes(durationSec: number, everySec: number, maxFrames: number): number[] {
   if (!Number.isFinite(durationSec) || durationSec <= 0) return [0];
-  const step = Math.max(0.25, everySec);
+  const step = Math.max(0.5, everySec);
   const times: number[] = [];
   for (let t = 0; t < durationSec && times.length < maxFrames; t += step) times.push(Number(t.toFixed(2)));
   return times;

@@ -40,7 +40,7 @@ export async function processMatchVideo(
   const notes: string[] = [];
   const everySec = options?.everySec ?? 2;
   const maxFrames = options?.maxFrames ?? 16;
-  if (!Number.isFinite(everySec) || everySec < 0.25 || !Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > (options?.precomputed ? 28800 : 240)) {
+  if (!Number.isFinite(everySec) || everySec < 0.5 || !Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > (options?.precomputed ? 28800 : 240)) {
     throw new Error("Invalid sampling interval or frame limit.");
   }
   const initialState = getSportState();

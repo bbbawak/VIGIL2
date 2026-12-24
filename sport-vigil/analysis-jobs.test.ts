@@ -42,9 +42,3 @@ it('replaced source fails closed, corrupted store is not overwritten, failed mut
  assert.throws(()=>mutateSport(state=>{state.players=[];throw new Error('rollback');}),/rollback/);assert.ok(getSportState().players.length>0);
  const store=path.join(dir,'store.json');writeFileSync(store,'not JSON');assert.throws(()=>mutateSport(()=>0),/unreadable/);assert.equal(readFileSync(store,'utf8'),'not JSON');
 }));
-
-it('dense quarter-second review publishes complete isolated samples without changing standard default',async()=>fixture(async({matchId,videoId})=>{
- const job=queueAnalysis(matchId,videoId,.25);assert.equal(job.total,12);assert.equal(job.everySec,.25);
- const part=await runAnalysisBatch(videoId,detect,8,frame);assert.equal(part?.sampled,8);assert.equal(getSportState().detections.length,0);
- const complete=await runAnalysisBatch(videoId,detect,8,frame);assert.equal(complete?.status,'COMPLETE');assert.equal(getSportState().videoSources[0]?.coverage?.everySec,.25);assert.equal(getSportState().detections.length,12);
-}));

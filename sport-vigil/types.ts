@@ -131,8 +131,6 @@ export type VideoSource = {
   cameraKind: "FIXED_TACTICAL" | "MOVING_TACTICAL" | "BROADCAST" | "AMATEUR" | "UNKNOWN";
   durationSec?: number;
   frameRate?: number;
-  /** Capture intent at source attachment; never a verified player identity. */
-  captureTarget?: CaptureTarget;
   /** Last atomically published analysis; used for crash-safe finalization. */
   analysisRunId?: string;
   coverage?: { sampled: number; sampledThroughSec: number; everySec: number; complete: boolean };
@@ -242,14 +240,6 @@ export type IdentityHypothesis = {
 };
 
 /** Follow state for one roster player. LOST is a valid result. */
-/** A user's selected match target, not a detector identity or biometric template. */
-export type CaptureTarget = {
-  id: string; matchId: string; playerId: string; teamId: string;
-  jerseyNumber?: number; shirtColor: string; description?: string;
-  previewBox: [number, number, number, number];
-  status: "HUMAN_SELECTED"; selectedAt: string;
-};
-
 export type TargetLockState = "LOCKED" | "PROVISIONAL" | "LOST";
 
 export type TargetAppearance = {
@@ -490,7 +480,6 @@ export type SportState = {
   moments: SportMoment[];
   parentKeeps: ParentKeep[];
   targetLocks: TargetLock[];
-  captureTargets: CaptureTarget[];
   events: MatchEvent[];
   observations: CoachingObservation[];
   drills: Drill[];
@@ -519,7 +508,6 @@ export function emptySportState(): SportState {
     moments: [],
     parentKeeps: [],
     targetLocks: [],
-    captureTargets: [],
     events: [],
     observations: [],
     drills: [],

@@ -1,5 +1,3 @@
-import {verifyPreviewSelection} from "@sport-vigil/preview-target";
-import { setCaptureTarget, targetAnalysis } from "@sport-vigil/capture-target";
 import { answerFromLedger } from "@sport-vigil/analyst";
 import { addCoachMark, coachMe, drillFromMark, removeCoachMark } from "@sport-vigil/coach-marks";
 import { generateDrill, recordObservation } from "@sport-vigil/coaching";
@@ -107,13 +105,6 @@ export async function POST(request: Request) {
       });
       return Response.json(sportSnapshot());
     }
-    if (action === "set_capture_target") {
-      const confirmPreview=body.previewId!==undefined||body.detectionId!==undefined?verifyPreviewSelection({matchId:String(body.matchId??""),previewId:String(body.previewId??""),detectionId:String(body.detectionId??""),previewBox:body.previewBox}):undefined;
-      setCaptureTarget({matchId:String(body.matchId??""),playerId:String(body.playerId??""),teamId:String(body.teamId??""),jerseyNumber:body.jerseyNumber===undefined||body.jerseyNumber===""?undefined:Number(body.jerseyNumber),shirtColor:String(body.shirtColor??""),description:body.description===undefined?undefined:String(body.description),previewBox:body.previewBox,confirmed:body.confirmed===true});
-      confirmPreview?.();
-      return Response.json(sportSnapshot());
-    }
-    if (action === "target_analysis") return Response.json({analysis:targetAnalysis(String(body.matchId??""),String(body.playerId??""))});
     if (action === "lock_target") {
       lockTargetFromCoach({
         matchId: String(body.matchId ?? ""),

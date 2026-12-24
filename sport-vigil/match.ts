@@ -65,7 +65,6 @@ export function attachVideoSource(input: {
       vigilUploadId: input.vigilUploadId,
       label,
       cameraKind: input.cameraKind ?? "UNKNOWN",
-      captureTarget: state.captureTargets.find(target=>target.matchId===match.id),
       durationSec: input.durationSec,
       frameRate: input.frameRate,
       width: input.width,

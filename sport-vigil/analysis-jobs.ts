@@ -27,7 +27,7 @@ function write(file:string,job:Job){job.updatedAt=new Date().toISOString();atomi
 export function getAnalysisJob(matchId:string,videoId:string):JobView|undefined{currentSource(matchId,videoId);const job=load(jobPath(videoId));return job&&job.matchId===matchId?view(job):undefined;}
 export function queueAnalysis(matchId:string,videoId:string,everySec=.5,trackingMode:TrackingMode="conservative"):JobView{
   if(trackingMode!=="conservative"&&trackingMode!=="motion-review")throw new Error("Invalid tracking mode.");
-  if(![.25,.5,1,2].includes(everySec))throw new Error("Choose a sampling interval of 0.25–2 seconds.");
+  if(![.5,1,2].includes(everySec))throw new Error("Choose a sampling interval of 0.5–2 seconds.");
   const video=currentSource(matchId,videoId);const file=jobPath(videoId);
   return withLocalFileLock(file,()=>{
     const previous=load(file);
@@ -35,7 +35,6 @@ export function queueAnalysis(matchId:string,videoId:string,everySec=.5,tracking
     if(getSportState().targetLocks.some(x=>x.videoSourceId===videoId))throw new Error("Review existing player identifications before reanalysis.");
     const source=video.storagePath!;const duration=probeVideo(source).durationSec;
     if(!duration)throw new Error("Video duration is unavailable; remux or upload a supported video.");
-    if(everySec===.25&&duration>300)throw new Error("Dense review is limited to five-minute segments until full-match performance is verified.");
     const total=Math.ceil(duration/everySec-1e-9);
     if(total<1||total>MAX_FRAMES)throw new Error("Video exceeds the local analysis capacity. Split the recording into segments.");
     const job:Job={id:randomUUID(),matchId,videoSourceId:videoId,status:"QUEUED",sampled:0,total,everySec,trackingMode,source,fingerprint:fingerprint(source),duration,baselineRunId:video.analysisRunId,totalBoxes:0,failures:0,updatedAt:new Date().toISOString()};

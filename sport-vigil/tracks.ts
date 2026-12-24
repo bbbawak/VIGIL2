@@ -54,7 +54,7 @@ export type AssociatedDetection = FrameDetection & {
  */
 export function associatePlayerTracks(
   rows: FrameDetection[],
-  options?: { minIou?: number; maxGapSec?: number; ambiguityMargin?: number; motionAware?: boolean; /** Optional experimental local camera translation in normalized image coordinates per frame step. */ cameraSteps?: ReadonlyMap<number,[number,number]> },
+  options?: { minIou?: number; maxGapSec?: number; ambiguityMargin?: number; motionAware?: boolean },
 ): { labeled: AssociatedDetection[]; ambiguousCount: number; fragmentCount: number } {
   const minIou = options?.minIou ?? 0.3;
   const maxGapSec = options?.maxGapSec ?? 0.75;
@@ -67,16 +67,10 @@ export function associatePlayerTracks(
   }
   const frameIndexes = [...groups.keys()].sort((a, b) => a - b);
   const firstFrame = frameIndexes[0];
-  type Active = { frameIndex:number; id:string; bbox:FrameDetection["bbox"]; tSec:number; role:RoleOnPitch; appearance:TrackAppearance|undefined; previous?:{bbox:FrameDetection["bbox"];tSec:number} };
+  type Active = { id:string; bbox:FrameDetection["bbox"]; tSec:number; role:RoleOnPitch; appearance:TrackAppearance|undefined; previous?:{bbox:FrameDetection["bbox"];tSec:number} };
   const active: Active[] = [];
   function associationScore(track:Active, detection:FrameDetection) {
-    let priorBox=track.bbox;
-    if(options?.cameraSteps){let x=0,y=0,known=detection.frameIndex-track.frameIndex>0&&detection.frameIndex-track.frameIndex<=8;for(let i=track.frameIndex+1;known&&i<=detection.frameIndex;i++){const step=options.cameraSteps.get(i);if(!step||!step.every(Number.isFinite)||step.some(v=>Math.abs(v)>.08)){known=false;break;}x+=step[0];y+=step[1];}
-      if(known&&Math.abs(x)<=.12&&Math.abs(y)<=.12)priorBox=[track.bbox[0]+x,track.bbox[1]+y,track.bbox[2]+x,track.bbox[3]+y];
-    }
-    const overlap=boxIou(detection.bbox,priorBox);
-    // Do not double-count camera translation in the separate motion extrapolation path.
-    if(options?.cameraSteps)return overlap;
+    const overlap=boxIou(detection.bbox,track.bbox);
     if(!options?.motionAware||!track.previous)return overlap;
     const dt=track.tSec-track.previous.tSec, gap=detection.tSec-track.tSec;
     if(dt<=0||gap<=0||gap>maxGapSec)return overlap;
@@ -153,7 +147,7 @@ export function associatePlayerTracks(
 
     const nextActive:Active[] = decisions.map((row) => {
       const prior=row.association==="CONTINUED"?eligible.find(track=>track.id===row.trackId):undefined;
-      return {frameIndex:row.frameIndex,id:row.trackId,bbox:row.bbox,tSec:row.tSec,role:row.role,appearance:row.appearance,previous:prior?{bbox:prior.bbox,tSec:prior.tSec}:undefined};
+      return {id:row.trackId,bbox:row.bbox,tSec:row.tSec,role:row.role,appearance:row.appearance,previous:prior?{bbox:prior.bbox,tSec:prior.tSec}:undefined};
     });
     for (const track of eligible) {
       if (!contested.has(track.id) && !nextActive.some((row) => row.id === track.id)) nextActive.push(track);
