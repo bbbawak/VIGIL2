@@ -373,6 +373,7 @@ export type PlayerMatchStats = {
   interceptions: number;
   recoveries: number;
   turnovers: number;
+  saves: number;
   tackles: number;
   dribbles: number;
   distanceM?: number;

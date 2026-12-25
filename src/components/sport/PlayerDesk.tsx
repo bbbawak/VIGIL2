@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { DRILL_LIBRARY } from "@sport-vigil/drill-library";
 import { useState } from "react";
+import { playLabel } from "./QuickLog";
 import { clock, MARK_BUTTONS, markLabel } from "./CoachSignal";
 import type { SportSnapshot } from "./types";
 import { useSport } from "./useSport";
@@ -32,7 +33,7 @@ export function PlayerDesk({ playerId }: { playerId: string }) {
         {player.displayName}
       </h1>
       <p className="sport-meta">
-        {player.primaryPosition} · <Link href="/sport">Roster</Link> · <Link href={`/sport/film?player=${encodeURIComponent(player.id)}`}>Film to send</Link>
+        {player.primaryPosition} · <Link href="/sport">Roster</Link> · <Link href={`/sport/film?player=${encodeURIComponent(player.id)}`}>Game video and stats</Link>
       </p>
       <div className="sport-banner" style={{ marginTop: "0.8rem" }}>
         This is a roster hypothesis inside one team, not a biometric identity. Stats click back to labeled events only.
@@ -48,7 +49,8 @@ export function PlayerDesk({ playerId }: { playerId: string }) {
                   Passes {row.passesCompleted}/{row.passesAttempted}
                 </p>
                 <p>Shots {row.shots} · on target {row.shotsOnTarget} · goals {row.goals}</p>
-                <p>Turnovers {row.turnovers} · touches {row.touches}</p>
+                <p>Tackles {row.tackles} · interceptions {row.interceptions} · saves {row.saves}</p>
+                <p>Lost balls {row.turnovers} · touches {row.touches}</p>
                 {row.unsupported.length ? <p className="sport-meta">Unsupported: {row.unsupported.join(", ")}</p> : null}
               </div>
             ))
@@ -69,7 +71,7 @@ export function PlayerDesk({ playerId }: { playerId: string }) {
                     setSelected((current) => (current.includes(event.id) ? current.filter((id) => id !== event.id) : [...current, event.id]))
                   }
                 />
-                {event.type} @ {event.startSec.toFixed(1)}s
+                {playLabel(event)} at {clock(event.startSec)}
               </label>
             ))}
           </div>

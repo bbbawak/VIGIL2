@@ -5,7 +5,7 @@ import path from "path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { answerFromLedger, modelCountMatchesLedger } from "./analyst";
 import { generateDrill, recordObservation, turnoverAfterReceiveCount } from "./coaching";
-import { proposePass, proposeShot, recordEvent, rejectEvent } from "./events";
+import { proposePass, proposeShot, recordCoachEvent, recordEvent, rejectEvent } from "./events";
 import { refusePhysicalMetric } from "./field";
 import { inferPossession } from "./possession";
 import { createMatch } from "./match";
@@ -200,6 +200,38 @@ describe("Sport Vigil ledger, stats, and coaching", () => {
       successMetrics: ["fewer receive-to-turnover events next match"],
     });
     assert.equal(drill.matchEvidenceIds.includes(turnover.id), true);
+  });
+
+  it("turns reviewer taps into totals, and removing a tap takes it back out", () => {
+    const seeded = seedAcademyRoster();
+    const match = createMatch({ organizationId: seeded.organization.id, name: "taps" });
+    const me = seeded.players[0].id;
+    const tap = (type: Parameters<typeof recordCoachEvent>[0]["type"], result?: Parameters<typeof recordCoachEvent>[0]["result"]) =>
+      recordCoachEvent({ matchId: match.id, type, result, startSec: 3, ...(type === "INTERCEPTION" ? { toPlayerId: me } : { fromPlayerId: me }) });
+    tap("PASS", "COMPLETED");
+    tap("PASS", "INCOMPLETE");
+    const goal = tap("SHOT", "GOAL");
+    tap("SHOT", "OFF_TARGET");
+    tap("INTERCEPTION");
+    tap("SAVE");
+    tap("TACKLE");
+    const totals = playerMatchStats(match.id, me);
+    assertStatInvariants(totals);
+    assert.deepEqual(
+      [totals.passesCompleted, totals.passesAttempted, totals.goals, totals.shotsOnTarget, totals.shots, totals.interceptions, totals.saves, totals.tackles],
+      [1, 2, 1, 1, 2, 1, 1, 1],
+    );
+    rejectEvent(goal.id, "mistap");
+    assert.deepEqual([playerMatchStats(match.id, me).goals, playerMatchStats(match.id, me).shots], [0, 1]);
+  });
+
+  it("refuses plays with a bad time, an unknown type or a result that does not fit", () => {
+    const seeded = seedAcademyRoster();
+    const match = createMatch({ organizationId: seeded.organization.id, name: "bad taps" });
+    const base = { matchId: match.id, fromPlayerId: seeded.players[0].id, startSec: 1 };
+    assert.throws(() => recordCoachEvent({ ...base, type: "PASS", startSec: Number.NaN }), /valid video time/);
+    assert.throws(() => recordCoachEvent({ ...base, type: "WIN" as never }), /Unknown play type/);
+    assert.throws(() => recordCoachEvent({ ...base, type: "PASS", result: "GOAL" }), /does not fit/);
   });
 
   it("does not invent an unmapped analyst statistic", () => {

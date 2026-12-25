@@ -7,7 +7,9 @@ const place = (b: DeepBox) => ({ left: `${b[0] * 100}%`, top: `${b[1] * 100}%`, 
 
 export function useDeepReview(matchId: string, videoSourceId?: string) {
   const [enabled, setEnabled] = useState(false);
-  const [job, setJob] = useState<DeepReviewView | null>(null);
+  const [latest, setJob] = useState<DeepReviewView | null>(null);
+  // Never show one video's result over another while the next one loads.
+  const job = latest?.videoSourceId === videoSourceId ? latest : null;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [marking, setMarking] = useState(false);

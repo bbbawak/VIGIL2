@@ -402,3 +402,5 @@
 .deep-box.is-unsure { outline: 2px dashed #ffc46b; }
 .deep-box span { position: absolute; bottom: calc(100% + 5px); left: -4px; padding: 1px 5px; font-size: 11px; white-space: nowrap; color: #06140c; background: #8df5ba; }
 .deep-box.is-unsure span { background: #ffc46b; }
+.quick-log { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .5rem; margin-top: .6rem; }
+.quick-log .sport-btn { min-height: 48px; }

@@ -75,6 +75,12 @@ export function recordEvent(input: ProposedEvent): MatchEvent {
   });
 }
 
+const COACH_RESULTS: Partial<Record<EventType, EventResult[]>> = {
+  PASS: ["COMPLETED", "INCOMPLETE", "INTERCEPTED", "UNKNOWN", "OCCURRED"],
+  SHOT: ["ON_TARGET", "OFF_TARGET", "BLOCKED", "GOAL", "UNKNOWN", "OCCURRED"],
+};
+const EVENT_TYPES: EventType[] = ["TOUCH", "PASS", "RECEIVE", "SHOT", "GOAL", "SAVE", "CROSS", "TACKLE", "INTERCEPTION", "CLEARANCE", "DRIBBLE", "TURNOVER", "RECOVERY", "DUEL"];
+
 export function recordCoachEvent(input: {
   matchId: string;
   type: EventType;
@@ -86,6 +92,9 @@ export function recordCoachEvent(input: {
   result?: EventResult;
   note?: string;
 }): MatchEvent {
+  if (!EVENT_TYPES.includes(input.type)) throw new Error("Unknown play type");
+  if (!Number.isFinite(input.startSec) || input.startSec < 0) throw new Error("A play needs a valid video time");
+  if (input.result && !(COACH_RESULTS[input.type] ?? ["OCCURRED"]).includes(input.result)) throw new Error("That result does not fit this play");
   return recordEvent({
     matchId: input.matchId,
     type: input.type,

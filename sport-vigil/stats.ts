@@ -36,6 +36,7 @@ export function playerMatchStats(matchId: string, playerId: string, calibration?
     recoveries: events.filter((event) => event.type === "RECOVERY" && event.fromPlayerId === playerId).length,
     turnovers: events.filter((event) => event.type === "TURNOVER" && event.fromPlayerId === playerId).length,
     tackles: events.filter((event) => event.type === "TACKLE" && event.fromPlayerId === playerId).length,
+    saves: events.filter((event) => event.type === "SAVE" && event.fromPlayerId === playerId).length,
     dribbles: events.filter((event) => event.type === "DRIBBLE" && event.fromPlayerId === playerId).length,
     unsupported,
   };

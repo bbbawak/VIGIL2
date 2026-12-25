@@ -7,13 +7,13 @@ import { passportSummary } from "@sport-vigil/passport";
 import { buildPlayerGame } from "@sport-vigil/player-game";
 import { decideEpisode, rediscoverTarget } from "@sport-vigil/rediscover";
 import { planReel, renderReel } from "@sport-vigil/reel";
-import { recordCoachEvent } from "@sport-vigil/events";
+import { recordCoachEvent, rejectEvent } from "@sport-vigil/events";
 import { createMatch } from "@sport-vigil/match";
 import { keepClipForPlayer, releaseParentKeep } from "@sport-vigil/parent-film";
 import { lockTargetFromCoach, removeTrackIdentity } from "@sport-vigil/target-lock";
 import { addRosterEntry, createPlayer } from "@sport-vigil/roster";
 import { attachSyntheticClip, ensureWorkspace, sportSnapshot } from "@sport-vigil/workspace";
-import type { CoachMarkKind, EventType, PitchPosition, ReelKind } from "@sport-vigil/types";
+import type { CoachMarkKind, EventResult, EventType, PitchPosition, ReelKind } from "@sport-vigil/types";
 
 const REEL_KINDS: ReelKind[] = ["GAME_REEL", "SIXTY", "RECRUITING", "BEST", "COACH"];
 
@@ -80,8 +80,13 @@ export async function POST(request: Request) {
         fromPlayerId: body.fromPlayerId ? String(body.fromPlayerId) : undefined,
         toPlayerId: body.toPlayerId ? String(body.toPlayerId) : undefined,
         teamId: body.teamId ? String(body.teamId) : undefined,
+        result: body.result ? (String(body.result) as EventResult) : undefined,
         note: body.note ? String(body.note) : undefined,
       });
+      return Response.json(sportSnapshot());
+    }
+    if (action === "remove_event") {
+      rejectEvent(String(body.eventId ?? ""), "Removed by the reviewer.");
       return Response.json(sportSnapshot());
     }
     if (action === "observe") {

@@ -11,6 +11,8 @@ import { TargetEvidence } from "./TargetEvidence";
 import { GameCapture } from "./GameCapture";
 import { smartFrame } from "@sport-vigil/smart-frame";
 import { TapToLock } from "./TapToLock";
+import { DeepReviewOverlay, DeepReviewPanel, useDeepReview } from "./DeepReview";
+import { QuickLog } from "./QuickLog";
 import type { CoachMeView, PassportView, PlayerGameView, SportSnapshot } from "./types";
 import { uploadResumable } from "./resumable-client";
 import { useSport } from "./useSport";
@@ -37,7 +39,8 @@ export function ParentFilm() {
   const { snapshot, error, busy, act } = useSport();
   const params = useSearchParams();
   const router = useRouter();
-  const playerId = params.get("player") ?? "";
+  const roster = snapshot?.state.players ?? [];
+  const playerId = params.get("player") ?? (roster.length === 1 ? roster[0].id : "");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [note, setNote] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -53,6 +56,7 @@ export function ParentFilm() {
   const [copied, setCopied] = useState(false);
   const [retap, setRetap] = useState<"" | "replace" | "add">("");
   const [videoDuration, setVideoDuration] = useState(0);
+  const [videoShape, setVideoShape] = useState(16 / 9);
 
   const player = snapshot?.state.players.find((row) => row.id === playerId);
   const name = player?.displayName ?? "your player";
@@ -66,6 +70,7 @@ export function ParentFilm() {
     matches[0]?.id ||
     "";
   const video = activeMatchId ? realVideo(activeMatchId) : undefined;
+  const deep = useDeepReview(activeMatchId, video?.id);
   const detections = (snapshot?.state.detections ?? []).filter((row) => row.videoSourceId === video?.id);
   const lock = (snapshot?.state.targetLocks ?? []).find(
     (row) => row.matchId === activeMatchId && row.playerId === playerId && (!row.videoSourceId || row.videoSourceId === video?.id),
@@ -94,6 +99,8 @@ export function ParentFilm() {
     setCoach(null);
     setSelectedId("");
     setRetap("");
+    deep.setMarking(false);
+    deep.setMark(null);
   }
 
   const fetchGame = useCallback(
@@ -216,6 +223,11 @@ export function ParentFilm() {
 
   const duration = game?.durationSec ?? videoDuration;
   const pct = (sec: number) => (duration > 0 ? `${Math.min(100, Math.max(0, (sec / duration) * 100))}%` : "0%");
+  // Kept right under the video so a parent can watch and tap at the same time.
+  const quickLog = player && video ? (
+    <QuickLog key={scopeKey} snapshot={snapshot} matchId={activeMatchId} playerId={player.id}
+      teamId={matches.find((row) => row.id === activeMatchId)?.teams[0]?.teamId} videoRef={videoRef} busy={busy} act={act} seek={seek} />
+  ) : null;
   const reelUrl = reel?.status === "ready" ? `/api/sport/reel/${reel.id}` : "";
 
   return (
@@ -312,23 +324,29 @@ export function ParentFilm() {
             {!video ? (
               <>
                 <GameCapture key={activeMatchId+":"+player.id} matchId={activeMatchId} name={name} number={player.jerseyNumber}
-                  teams={(matches.find(m=>m.id===activeMatchId)?.teams??[]).map(t=>({id:t.teamId,name:snapshot.state.teams.find(v=>v.id===t.teamId)?.name??t.side,kit:t.kit}))}
+                  teams={(matches.find(m=>m.id===activeMatchId)?.teams??[]).map(t=>({id:t.teamId,name:snapshot.state.teams.find(v=>v.id===t.teamId)?.name??t.side,kit:/^(TEAM_[AB]|REFEREE|UNKNOWN)$/.test(t.kit)?"":t.kit}))}
                   onConfirm={target=>act({action:"set_capture_target",matchId:activeMatchId,playerId:player.id,...target})}
                   onUpload={file=>upload(file,true)} disabled={busy || uploading || !activeMatchId}/>
               </>
             ) : lock && !retap ? (
               <>
                 <h2>{name}&apos;s game</h2>
-                <div className="sport-video">
+                <div className="sport-video" style={{ aspectRatio: videoShape }}>
                   <video
                     ref={videoRef}
                     controls
                     preload="auto"
                     src={`/api/sport/media/${video.id}`}
                     onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
-                    onLoadedMetadata={(event) => setVideoDuration(event.currentTarget.duration)}
+                    onLoadedMetadata={(event) => {
+                      const { duration: length, videoWidth, videoHeight } = event.currentTarget;
+                      setVideoDuration(length);
+                      if (videoWidth && videoHeight) setVideoShape(videoWidth / videoHeight);
+                    }}
                   />
+                  <DeepReviewOverlay deep={deep} time={time} videoRef={videoRef} />
                 </div>
+                {quickLog}
                 {game ? (
                   <>
                     <div className="sport-band" aria-label="Where the player is confirmed">
@@ -533,6 +551,7 @@ export function ParentFilm() {
                   showTrackIds
                   labels={labels}
                   owners={owners}
+                  overlay={<DeepReviewOverlay deep={deep} time={time} videoRef={videoRef} />}
                   framing={smartFrame({time,playerId,people:detections,balls:(snapshot?.state.ballDetections??[]).filter(b=>b.videoSourceId===video?.id),claims:framingClaims})}
                   confirm={{
                     prompt: selectedOwner && selectedOwner !== name ? `${selectedLabel} is already identified as ${selectedOwner}.` : `Is ${selectedLabel ?? "this"} ${name}?`,
@@ -541,10 +560,13 @@ export function ParentFilm() {
                     onConfirm: confirmLock,
                   }}
                 />
+                {quickLog}
                 <AnalysisJobPanel key={video.id} matchId={activeMatchId} videoSourceId={video.id} disabled={busy} onComplete={()=>act({action:"ensure"})}/>
               </>
             )}
           </section>
+
+          {video ? <DeepReviewPanel deep={deep} seek={seek} videoRef={videoRef} /> : null}
 
           {lock && game && !retap ? (
             <div className="sport-grid cols-2" style={{ marginTop: "1rem" }}>

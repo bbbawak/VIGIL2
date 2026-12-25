@@ -7,6 +7,7 @@ import { jerseyReview } from "@sport-vigil/jersey-review";
 import { trackClaims, trackLabels, trackOwners } from "@sport-vigil/track-labels";
 import { AnalysisJobPanel } from "./AnalysisJobPanel";
 import { CoachSignal } from "./CoachSignal";
+import { QuickLog, playLabel } from "./QuickLog";
 import { DeepReviewOverlay, DeepReviewPanel, useDeepReview } from "./DeepReview";
 import { IdentifyPanel, identifyTrack, playerTag } from "./IdentifyPanel";
 import { nearestFrame, TapToLock } from "./TapToLock";
@@ -16,11 +17,17 @@ import { useSport } from "./useSport";
 
 const EVENT_TYPES = ["TOUCH", "PASS", "RECEIVE", "SHOT", "GOAL", "SAVE", "TURNOVER", "TACKLE", "INTERCEPTION"] as const;
 
+const RESULTS: Record<string, [string, string][] | undefined> = {
+  PASS: [["COMPLETED", "Completed"], ["INCOMPLETE", "Missed"]],
+  SHOT: [["GOAL", "Goal"], ["ON_TARGET", "On target"], ["OFF_TARGET", "Off target"], ["BLOCKED", "Blocked"]],
+};
+
 export function MatchDesk({ matchId }: { matchId: string }) {
   const { snapshot, error, busy, answer, setAnswer, act } = useSport();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [consent,setConsent]=useState(false);
   const [time, setTime] = useState(0);
+  const [eventResult, setEventResult] = useState("");
   const [eventType, setEventType] = useState<(typeof EVENT_TYPES)[number]>("PASS");
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
@@ -275,7 +282,7 @@ export function MatchDesk({ matchId }: { matchId: string }) {
                 .filter((event) => !followId || event.fromPlayerId === followId || event.toPlayerId === followId)
                 .map((event) => (
                   <button key={event.id} type="button" className="sport-chip is-on" onClick={() => seek(event.startSec)}>
-                    {event.type} {event.startSec.toFixed(1)}s
+                    {playLabel(event)} {event.startSec.toFixed(1)}s
                   </button>
                 ))
             ) : (
@@ -292,6 +299,7 @@ export function MatchDesk({ matchId }: { matchId: string }) {
                 matchId,
                 type: eventType,
                 startSec: time,
+                result: eventResult || undefined,
                 fromPlayerId: fromId || undefined,
                 toPlayerId: toId || undefined,
                 teamId: match.teams[0]?.teamId,
@@ -300,11 +308,19 @@ export function MatchDesk({ matchId }: { matchId: string }) {
               setNote("");
             }}
           >
-            <select value={eventType} onChange={(e) => setEventType(e.target.value as (typeof EVENT_TYPES)[number])}>
+            <select value={eventType} onChange={(e) => { setEventType(e.target.value as (typeof EVENT_TYPES)[number]); setEventResult(""); }}>
               {EVENT_TYPES.map((type) => (
                 <option key={type}>{type}</option>
               ))}
             </select>
+            {RESULTS[eventType] ? (
+              <select aria-label="Result" value={eventResult} onChange={(e) => setEventResult(e.target.value)} required>
+                <option value="">Result</option>
+                {RESULTS[eventType].map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            ) : null}
             <select value={fromId} onChange={(e) => setFromId(e.target.value)}>
               <option value="">From</option>
               {players.map((player) => (
@@ -400,6 +416,10 @@ export function MatchDesk({ matchId }: { matchId: string }) {
             <p className="sport-meta">No ledger stats for this match yet.</p>
           ) : null}
         </section>
+
+        {followId && video ? (
+          <QuickLog key={followId} snapshot={snapshot} matchId={matchId} playerId={followId} teamId={match.teams[0]?.teamId} videoRef={videoRef} busy={busy} act={act} seek={seek} />
+        ) : null}
 
         <IdentifyPanel
           snapshot={snapshot}

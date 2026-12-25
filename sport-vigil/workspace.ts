@@ -59,7 +59,7 @@ export function sportSnapshot(): SportSnapshot {
   for (const match of state.matches) {
     for (const player of state.players) {
       const stats = playerMatchStats(match.id, player.id);
-      if (stats.passesAttempted || stats.shots || stats.touches || stats.turnovers) playerStats.push(stats);
+      if (stats.passesAttempted || stats.shots || stats.touches || stats.turnovers || stats.interceptions) playerStats.push(stats);
     }
     for (const side of match.teams) {
       teamStats.push(teamMatchStats(match.id, side.teamId));

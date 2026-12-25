@@ -177,6 +177,9 @@ export type SportSnapshot = {
     shots: number;
     shotsOnTarget: number;
     goals: number;
+    tackles: number;
+    interceptions: number;
+    saves: number;
     turnovers: number;
     unsupported: string[];
   }>;
