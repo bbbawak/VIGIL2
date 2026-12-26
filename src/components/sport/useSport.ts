@@ -17,8 +17,19 @@ export function useSport() {
   }, []);
 
   useEffect(() => {
-    refresh().catch((err: Error) => setError(err.message));
-  }, [refresh]);
+    const controller = new AbortController();
+    void fetch("/api/sport", { signal: controller.signal })
+      .then(async (res) => {
+        const data = (await res.json()) as SportSnapshot & { error?: string };
+        if (!res.ok) throw new Error(data.error ?? "Sport workspace failed");
+        return data;
+      })
+      .then(setSnapshot)
+      .catch((err: Error) => {
+        if (!controller.signal.aborted) setError(err.message);
+      });
+    return () => controller.abort();
+  }, []);
 
   const act = useCallback(async (body: Record<string, unknown>) => {
     setBusy(true);
