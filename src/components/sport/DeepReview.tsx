@@ -26,9 +26,9 @@ export function useDeepReview(matchId: string, videoSourceId?: string) {
   }, [matchId, videoSourceId]);
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal);
+    const initial = setTimeout(() => void load(controller.signal), 0);
     const timer = active ? setInterval(() => void load(controller.signal), 1500) : undefined;
-    return () => { controller.abort(); clearInterval(timer); };
+    return () => { controller.abort(); clearTimeout(initial); clearInterval(timer); };
   }, [load, active]);
   async function send(body: Record<string, unknown>) {
     setBusy(true); setError("");

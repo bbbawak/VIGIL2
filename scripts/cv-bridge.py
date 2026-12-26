@@ -43,7 +43,7 @@ with TestClient(worker.app, raise_server_exceptions=False) as client:
         try:
             msg = json.loads(line)
             endpoint = msg.get("endpoint")
-            if endpoint not in ("/detect", "/sport-reid"):
+            if endpoint not in ("/detect", "/detect-tiles", "/sport-reid"):
                 raise ValueError("Unsupported route")
             body = msg.get("body")
             if not isinstance(body, dict) or "video_path" in body:
