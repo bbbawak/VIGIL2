@@ -22,6 +22,22 @@ Found and precision are at each detector's own best cut-off, chosen on these sam
 
 **Choice:** D-FINE small with close-ups. The ball needs its own training: the boxes are there (99%), but the scores cannot tell a ball from other things.
 
+## What the app now runs
+
+D-FINE small on the whole picture plus six close-ups, and a copy trained only for the ball (`scripts/train-ball-detector.py`, 1,551 pictures, 2,400 steps). The test match was not used for training, for choosing the checkpoint, or for the ball cut-off (0.6, set on the validation clip).
+
+| Same pictures, at the score each version uses in the app | Before (YOLO11n) | Now |
+| --- | --- | --- |
+| Players found | 66.4% | 96.7% |
+| Players under 50 pixels found | 38.6% | 93.5% |
+| Wrong player boxes per picture (on the pitch) | 1.90 | 0.55 |
+| Balls found, unseen amateur match | 6.4% | 55.7% |
+| Wrong balls per picture | 0.03 | 0.25 |
+
+Player AP 0.804, ball AP 0.613. Without its own training the ball AP was 0.386. The ball is often missed when it is kicked and blurs. People at the edge of the pitch and some of the crowd are boxed too.
+
+Speed was 1.0 s per picture on low battery; it has not been measured on mains power.
+
 ## Limits
 
 - Not tested on children, on a full match, or for players on amateur footage beyond earlier short clips.

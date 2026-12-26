@@ -9,7 +9,7 @@ async function main() {
   const { mutateSport } = await import("../sport-vigil/store");
   const { recordCoachEvent } = await import("../sport-vigil/events");
   const { sportSnapshot } = await import("../sport-vigil/workspace");
-  const minutes = Number(process.argv[2] ?? 90), people = 20;
+  const minutes = Number(process.argv[2] ?? 90), people = Number(process.argv[3] ?? 20);
   mutateSport((state) => {
     state.organizations.push({ id: "o", name: "o", createdAt: "" }); state.teams.push({ id: "t", organizationId: "o", name: "t", createdAt: "" } as never);
     state.matches.push({ id: "m", organizationId: "o", name: "m", teams: [], videoSourceIds: ["v"] } as never);

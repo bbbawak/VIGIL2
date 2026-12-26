@@ -88,7 +88,7 @@ def main():
     import importlib.util
     import torch
     spec = importlib.util.spec_from_file_location("vigil2_device", Path(__file__).with_name("inference-device.py")); chosen = importlib.util.module_from_spec(spec); spec.loader.exec_module(chosen)
-    detector = Detector(Path(os.environ["VIGIL2_DETECTOR_DIR"]).resolve(strict=True), chosen.resolve_device(os.environ.get("VIGIL2_INFERENCE_DEVICE", "cpu"), torch))
+    detector = Detector(Path(os.environ["VIGIL2_DETECTOR_DIR"]).resolve(strict=True), chosen.resolve_device(os.environ.get("VIGIL2_DETECTOR_DEVICE") or os.environ.get("VIGIL2_INFERENCE_DEVICE", "cpu"), torch))
     reid = None
     while line := sys.stdin.buffer.readline(MAX_LINE + 1):
         if len(line) > MAX_LINE or not line.endswith(b"\n"): raise RuntimeError("Request too large or cut short")

@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TARGET, VENV, CONFIG = ROOT / "data/models/dfine", ROOT / "data/detector-venv", ROOT / ".env.pilot"
 FILES = ("config.json", "preprocessor_config.json", "model.safetensors")
-KEYS = ("VIGIL2_DETECTOR", "VIGIL2_DETECTOR_DIR", "VIGIL2_DETECTOR_PYTHON")
+KEYS = ("VIGIL2_DETECTOR", "VIGIL2_DETECTOR_DIR", "VIGIL2_DETECTOR_PYTHON", "VIGIL2_DETECTOR_DEVICE")
 
 
 def copy(source, target):
@@ -48,7 +48,7 @@ def environment():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("players", nargs="?", type=Path); ap.add_argument("--ball", type=Path); ap.add_argument("--ball-score", type=float)
-    ap.add_argument("--enable", action="store_true"); ap.add_argument("--disable", action="store_true"); a = ap.parse_args()
+    ap.add_argument("--device", default="mps", choices=["mps", "cuda", "cpu"]); ap.add_argument("--enable", action="store_true"); ap.add_argument("--disable", action="store_true"); a = ap.parse_args()
     if a.disable: configure({}); print("Back to the previous detector. Restart VIGIL2."); sys.exit()
     if not a.players: ap.error("PLAYERS is required")
     if a.ball and not (a.ball_score and 0 < a.ball_score < 1): ap.error("--ball needs --ball-score, the lowest score to trust")
@@ -56,4 +56,4 @@ if __name__ == "__main__":
     if a.ball:
         copy(a.ball.resolve(strict=True), TARGET / "ball"); (TARGET / "ball/threshold.json").write_text(json.dumps({"score": a.ball_score}))
     python = environment(); print("Installed in", TARGET)
-    if a.enable: configure({"VIGIL2_DETECTOR": "dfine", "VIGIL2_DETECTOR_DIR": str(TARGET), "VIGIL2_DETECTOR_PYTHON": str(python)}); print("Switched to D-FINE. Restart VIGIL2.")
+    if a.enable: configure({"VIGIL2_DETECTOR": "dfine", "VIGIL2_DETECTOR_DIR": str(TARGET), "VIGIL2_DETECTOR_PYTHON": str(python), "VIGIL2_DETECTOR_DEVICE": a.device}); print("Switched to D-FINE. Restart VIGIL2.")

@@ -14,7 +14,7 @@ type Job = JobView & { source:string; fingerprint:string; duration:number; basel
 const LEASE_MS=120_000;
 const MAX_FRAMES=28_800; // Four hours at 2Hz, bounded local-pilot workload.
 const MAX_BOXES=150;
-const MAX_TOTAL_BOXES=350_000;
+const MAX_TOTAL_BOXES=600_000; // 90 minutes at 2Hz with 50 people in every sample
 function root(){return process.env.SPORT_VIGIL_JOB_DIR?.trim()||path.join(path.dirname(sportDataFile()),"sport-analysis-jobs");}
 function key(video:string){return createHash("sha256").update(video).digest("hex");}
 function jobPath(video:string){return path.join(root(), key(video),"job.json");}
