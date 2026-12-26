@@ -23,6 +23,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Install FFmpeg for video integration tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:sport
