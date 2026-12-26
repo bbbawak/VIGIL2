@@ -26,10 +26,23 @@ class GateTest(unittest.TestCase):
         self.assertEqual(self.states([BOX, [.4, .3, .7, .8]])[0], ["FOUND", "UNCONFIRMED"])
 class Request(unittest.TestCase):
     def test_limits(self):
-        ok = dict(video="/x.mp4", startSec=1, durationSec=30, box=BOX)
-        self.assertEqual(deep.request(json.dumps(ok))[2], 30)
-        for bad in (dict(durationSec=31), dict(startSec=-1), dict(box=[.5, .5, .4, .6]), dict(box=[0, 0, 2, 1]), dict(durationSec=float("nan"))):
+        ok = dict(video="/x.mp4", startSec=1, durationSec=600, box=BOX)
+        self.assertEqual(deep.request(json.dumps(ok))[2], 600)
+        for bad in (dict(durationSec=601), dict(startSec=-1), dict(box=[.5, .5, .4, .6]), dict(box=[0, 0, 2, 1]), dict(durationSec=float("nan"))):
             with self.assertRaises(ValueError): deep.request(json.dumps({**ok, **bad}))
+class ReaderTest(unittest.TestCase):
+    def test_reads_only_a_little_ahead_and_ends_cleanly(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = deep.Reader("/x.mp4", 10, 600, Path(d)); seen = []
+            def fake(i):
+                seen.append(i)
+                if i >= 30: return None
+                p = Path(d)/f"{i:05}.jpg"; p.write_bytes(b"x"); return p
+            r._read = fake
+            self.assertEqual((len(r.times), r.times[0], r.times[4]), (2400, 10, 11))
+            for i in range(30): self.assertTrue(r.frame(i).exists())
+            with self.assertRaises(deep.EndOfVideo): r.frame(30)
+            r.close(); self.assertLess(max(seen), 60); self.assertLess(len(list(Path(d).glob("*.jpg"))), 5)
 class Setup(unittest.TestCase):
     def test_enable_keeps_existing_settings(self):
         with tempfile.TemporaryDirectory() as d:

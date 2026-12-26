@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { trackClaims, trackLabels, trackOwners } from "@sport-vigil/track-labels";
 import { clock, markLabel } from "./CoachSignal";
@@ -20,7 +20,7 @@ import { useSport } from "./useSport";
 const REEL_CHOICES = [
   { kind: "GAME_REEL", label: "Full game reel" },
   { kind: "SIXTY", label: "60 seconds" },
-  { kind: "BEST", label: "Best moments (coach picks)" },
+  { kind: "BEST", label: "Best moments (goals, saves, tackles)" },
   { kind: "COACH", label: "Coach review" },
   { kind: "RECRUITING", label: "Recruiting" },
 ] as const;
@@ -71,23 +71,31 @@ export function ParentFilm() {
     "";
   const video = activeMatchId ? realVideo(activeMatchId) : undefined;
   const deep = useDeepReview(activeMatchId, video?.id);
-  const detections = (snapshot?.state.detections ?? []).filter((row) => row.videoSourceId === video?.id);
+  // A full match has hundreds of thousands of boxes; sort them out once, not on every video tick.
+  const allDetections = snapshot?.state.detections, allBalls = snapshot?.state.ballDetections, videoId = video?.id;
+  const detections = useMemo(() => (allDetections ?? []).filter((row) => row.videoSourceId === videoId), [allDetections, videoId]);
+  const balls = useMemo(() => (allBalls ?? []).filter((row) => row.videoSourceId === videoId), [allBalls, videoId]);
   const lock = (snapshot?.state.targetLocks ?? []).find(
     (row) => row.matchId === activeMatchId && row.playerId === playerId && (!row.videoSourceId || row.videoSourceId === video?.id),
   );
   const moments = (snapshot?.state.moments ?? []).filter((row) => row.videoSourceId === video?.id);
-  const labels = trackLabels(detections);
+  const labels = useMemo(() => trackLabels(detections), [detections]);
   const claims = trackClaims(snapshot?.state.targetLocks ?? [], activeMatchId);
   const framingClaims = claims.map(c=>({...c,identifiedByPerson:c.identifiedByPerson||snapshot?.state.targetLocks?.find(l=>l.id===c.lockId)?.appearances[c.index]?.coachDecision==="CONFIRMED"}));
   const owners = new Map(
     [...trackOwners(claims)].map(([trackId, owner]) => [trackId, snapshot?.state.players.find((row) => row.id === owner)?.displayName ?? "identified"]),
   );
   const mine = claims.filter((row) => row.playerId === playerId && row.claim !== "NOT_THEM");
-  const labelOf = (trackId: string) => labels.get(trackId) ?? "P?";
+  const labelOf = (trackId: string) => trackId.startsWith("follow:") ? "followed and checked by you" : labels.get(trackId) ?? "P?";
   const selectedBox = detections.find((row) => row.id === selectedId);
   const selectedLabel = selectedBox?.trackId ? labels.get(selectedBox.trackId) : undefined;
   const selectedOwner = selectedBox?.trackId ? owners.get(selectedBox.trackId) : undefined;
   const lockKey = lock ? lock.appearances.map((row) => `${row.trackId}:${row.startSec}:${row.state}:${row.coachDecision ?? ""}`).join("|") : "";
+  const follows = (snapshot?.state.follows ?? [])
+    .filter((row) => row.videoSourceId === video?.id && row.playerId === playerId)
+    .sort((a, b) => a.startSec - b.startSec);
+  const playsKey = (snapshot?.state.events ?? []).filter((row) => !row.rejected && row.matchId === activeMatchId).length;
+  const followsKey = follows.map((row) => `${row.id}:${row.endSec}`).join("|");
   const marksKey = (snapshot?.state.coachMarks ?? []).filter((row) => row.matchId === activeMatchId && row.playerId === playerId).length;
 
   const scopeKey = `${playerId}|${activeMatchId}`;
@@ -126,7 +134,7 @@ export function ParentFilm() {
     return () => {
       alive = false;
     };
-  }, [fetchGame, playerId, activeMatchId, lockKey, marksKey, moments.length, photoCount]);
+  }, [fetchGame, playerId, activeMatchId, lockKey, followsKey, playsKey, marksKey, moments.length, photoCount]);
 
 
   if (!snapshot) return <p className="sport-meta">{error || "Opening My Game…"}</p>;
@@ -228,6 +236,10 @@ export function ParentFilm() {
     <QuickLog key={scopeKey} snapshot={snapshot} matchId={activeMatchId} playerId={player.id}
       teamId={matches.find((row) => row.id === activeMatchId)?.teams[0]?.teamId} videoRef={videoRef} busy={busy} act={act} seek={seek} />
   ) : null;
+  const followPanel = player && video ? (
+    <DeepReviewPanel deep={deep} seek={seek} videoRef={videoRef}
+      player={{ playerId: player.id, name, time, saved: follows, onSaved: () => act({ action: "ensure" }) }} />
+  ) : null;
   const reelUrl = reel?.status === "ready" ? `/api/sport/reel/${reel.id}` : "";
 
   return (
@@ -328,7 +340,7 @@ export function ParentFilm() {
                   onConfirm={target=>act({action:"set_capture_target",matchId:activeMatchId,playerId:player.id,...target})}
                   onUpload={file=>upload(file,true)} disabled={busy || uploading || !activeMatchId}/>
               </>
-            ) : lock && !retap ? (
+            ) : (lock || follows.length) && !retap ? (
               <>
                 <h2>{name}&apos;s game</h2>
                 <div className="sport-video" style={{ aspectRatio: videoShape }}>
@@ -341,12 +353,14 @@ export function ParentFilm() {
                     onLoadedMetadata={(event) => {
                       const { duration: length, videoWidth, videoHeight } = event.currentTarget;
                       setVideoDuration(length);
+                      if (time > 0 && time < length) event.currentTarget.currentTime = time; // keep the place when this view opens
                       if (videoWidth && videoHeight) setVideoShape(videoWidth / videoHeight);
                     }}
                   />
-                  <DeepReviewOverlay deep={deep} time={time} videoRef={videoRef} />
+                  <DeepReviewOverlay deep={deep} time={time} videoRef={videoRef} saved={follows} name={name} />
                 </div>
                 {quickLog}
+                {followPanel}
                 {game ? (
                   <>
                     <div className="sport-band" aria-label="Where the player is confirmed">
@@ -382,8 +396,7 @@ export function ParentFilm() {
                     <p className="sport-meta">Green: {name} confirmed. Striped: possibly {name}. Blue: coach marks.</p>
                     <div className="sport-row" style={{ flexWrap: "wrap", gap: "0.4rem" }}>
                       <span>
-                        {name} found in {mine.length} appearance period{mine.length === 1 ? "" : "s"}.{" "}
-                        {mine.filter((row) => row.claim === "VERIFIED").length} confirmed
+                        {name} is confirmed in {game.stretches.length} part{game.stretches.length === 1 ? "" : "s"} of the video
                         {game.possible.length ? `, ${game.possible.length} need${game.possible.length === 1 ? "s" : ""} a quick check` : ""}.
                       </span>
                       {game.possible.length ? (
@@ -403,6 +416,7 @@ export function ParentFilm() {
                         Watch {name}&apos;s game
                       </button>
                     </div>
+                    {mine.length ? (
                     <p className="sport-meta">
                       Boxes:{" "}
                       {mine
@@ -410,10 +424,11 @@ export function ParentFilm() {
                         .join(" · ")}
                       . A P-number is a box the tracker followed, not {name}.
                     </p>
+                    ) : null}
 
                     <div className="sport-stat">
                       <div>
-                        <strong>{Math.round(game.counts.lockedSeconds)}s</strong>
+                        <strong>{clock(Math.round(game.counts.lockedSeconds))}</strong>
                         <span className="sport-meta">confirmed on film</span>
                       </div>
                       <div>
@@ -433,6 +448,20 @@ export function ParentFilm() {
                         <span className="sport-meta">coach marks</span>
                       </div>
                     </div>
+
+                    {game.nearBall.length ? (
+                      <>
+                        <h3>Check these moments</h3>
+                        <p className="sport-meta">The ball was seen close to {name}. Look, then tap what happened. Nothing here is counted.</p>
+                        <div className="sport-timeline">
+                          {game.nearBall.map((row) => (
+                            <button key={row.startSec} type="button" className="sport-chip" onClick={() => seek(Math.max(0, row.startSec - 1))}>
+                              {clock(row.startSec)}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : null}
 
                     <h3>Where we saw {name}</h3>
                     {game.stretches.map((row) => (
@@ -467,7 +496,7 @@ export function ParentFilm() {
                               type="button"
                               className="sport-chip"
                               disabled={busy}
-                              onClick={() => act({ action: "decide_episode", lockId: lock.id, index: row.index, decision: "CONFIRMED" }).catch(() => undefined)}
+                              onClick={() => lock && act({ action: "decide_episode", lockId: lock.id, index: row.index, decision: "CONFIRMED" }).catch(() => undefined)}
                             >
                               Coach: it&apos;s {name}
                             </button>
@@ -475,7 +504,7 @@ export function ParentFilm() {
                               type="button"
                               className="sport-chip"
                               disabled={busy}
-                              onClick={() => act({ action: "decide_episode", lockId: lock.id, index: row.index, decision: "REJECTED" }).catch(() => undefined)}
+                              onClick={() => lock && act({ action: "decide_episode", lockId: lock.id, index: row.index, decision: "REJECTED" }).catch(() => undefined)}
                             >
                               Coach: not them
                             </button>
@@ -484,7 +513,7 @@ export function ParentFilm() {
                       </>
                     ) : null}
 
-                    {lock.reviewHints?.length?<><h3>Review similar appearances</h3><p className="sport-meta">These are not confirmed identities. Check the video before adding a stretch.</p><div className="sport-timeline">{lock.reviewHints.filter(h=>detections.some(d=>d.id===h.detectionId)&&!owners.has(h.trackId)).map(h=><button key={h.detectionId} type="button" className="sport-chip" onClick={()=>{seek(h.tSec);setRetap("add");setSelectedId(h.detectionId);setNote("Review this appearance and confirm only if you recognize your player.");}}>{labelOf(h.trackId)} · {clock(h.tSec)}</button>)}</div></>:null}
+                    {lock?.reviewHints?.length?<><h3>Review similar appearances</h3><p className="sport-meta">These are not confirmed identities. Check the video before adding a stretch.</p><div className="sport-timeline">{lock.reviewHints.filter(h=>detections.some(d=>d.id===h.detectionId)&&!owners.has(h.trackId)).map(h=><button key={h.detectionId} type="button" className="sport-chip" onClick={()=>{seek(h.tSec);setRetap("add");setSelectedId(h.detectionId);setNote("Review this appearance and confirm only if you recognize your player.");}}>{labelOf(h.trackId)} · {clock(h.tSec)}</button>)}</div></>:null}
                     <h3>Clips</h3>
                     {!game.moments.length && !game.nonSpecificWindows.length ? (
                       <p className="sport-meta">
@@ -518,7 +547,7 @@ export function ParentFilm() {
                         </div>
                       ))}
 
-                    <p className="sport-meta" style={{ marginTop: "0.6rem" }}>
+                    {detections.length ? <p className="sport-meta" style={{ marginTop: "0.6rem" }}>
                       Saw {name} somewhere we missed?{" "}
                       <button type="button" className="sport-chip" disabled={busy} onClick={() => relock("add")}>
                         Add another stretch
@@ -527,7 +556,9 @@ export function ParentFilm() {
                       <button type="button" className="sport-chip" disabled={busy} onClick={() => relock("replace")}>
                         Tap {name} again
                       </button>
-                    </p>
+                    </p> : (
+                      <AnalysisJobPanel key={video.id} matchId={activeMatchId} videoSourceId={video.id} disabled={busy} onComplete={()=>act({action:"ensure"})}/>
+                    )}
                   </>
                 ) : (
                   <p className="sport-meta">Loading the game…</p>
@@ -551,8 +582,8 @@ export function ParentFilm() {
                   showTrackIds
                   labels={labels}
                   owners={owners}
-                  overlay={<DeepReviewOverlay deep={deep} time={time} videoRef={videoRef} />}
-                  framing={smartFrame({time,playerId,people:detections,balls:(snapshot?.state.ballDetections??[]).filter(b=>b.videoSourceId===video?.id),claims:framingClaims})}
+                  overlay={<DeepReviewOverlay deep={deep} time={time} videoRef={videoRef} saved={follows} name={name} />}
+                  framing={smartFrame({time,playerId,people:detections,balls,claims:framingClaims})}
                   confirm={{
                     prompt: selectedOwner && selectedOwner !== name ? `${selectedLabel} is already identified as ${selectedOwner}.` : `Is ${selectedLabel ?? "this"} ${name}?`,
                     confirmLabel: `Yes, that's ${name}`,
@@ -561,18 +592,18 @@ export function ParentFilm() {
                   }}
                 />
                 {quickLog}
+                {followPanel}
                 <AnalysisJobPanel key={video.id} matchId={activeMatchId} videoSourceId={video.id} disabled={busy} onComplete={()=>act({action:"ensure"})}/>
               </>
             )}
           </section>
 
-          {video ? <DeepReviewPanel deep={deep} seek={seek} videoRef={videoRef} /> : null}
 
-          {lock && game && !retap ? (
+          {(lock || follows.length) && game && !retap ? (
             <div className="sport-grid cols-2" style={{ marginTop: "1rem" }}>
               <section className="sport-card">
                 <h2>Make my highlight</h2>
-                <p className="sport-meta">Only confirmed stretches, clips with {name} on screen, and coach marks.</p>
+                <p className="sport-meta">Confirmed stretches, clips with {name} on screen, coach marks, and plays you tapped.</p>
                 <div className="sport-form" style={{ marginTop: "0.5rem" }}>
                   <select aria-label="Reel kind" value={reelKind} onChange={(event) => setReelKind(event.target.value)}>
                     {REEL_CHOICES.map((row) => (

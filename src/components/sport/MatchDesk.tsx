@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { smartFrame } from "@sport-vigil/smart-frame";
 import { jerseyReview } from "@sport-vigil/jersey-review";
 import { trackClaims, trackLabels, trackOwners } from "@sport-vigil/track-labels";
@@ -42,13 +42,13 @@ export function MatchDesk({ matchId }: { matchId: string }) {
   const video = snapshot?.state.videoSources.find((row) => row.matchId === matchId);
   const deep = useDeepReview(matchId, video?.id);
   const events = (snapshot?.state.events ?? []).filter((row) => row.matchId === matchId && !row.rejected);
-  const detections = (snapshot?.state.detections ?? []).filter((row) => row.matchId === matchId);
-  const balls = (snapshot?.state.ballDetections ?? []).filter((row) => row.matchId === matchId && row.videoSourceId===video?.id);
+  const allDetections = snapshot?.state.detections, allBalls = snapshot?.state.ballDetections, videoId = video?.id;
+  const videoDetections = useMemo(() => (allDetections ?? []).filter((row) => row.matchId === matchId && row.videoSourceId === videoId), [allDetections, matchId, videoId]);
+  const balls = useMemo(() => (allBalls ?? []).filter((row) => row.matchId === matchId && row.videoSourceId === videoId), [allBalls, matchId, videoId]);
   const players = snapshot?.state.players ?? [];
   const calibration = (snapshot?.state.calibrations ?? []).find((row) => row.matchId === matchId);
   const moments = (snapshot?.state.moments ?? []).filter((row) => row.matchId === matchId && row.videoSourceId===video?.id);
-  const videoDetections = detections.filter((row) => row.videoSourceId === video?.id);
-  const labels = trackLabels(videoDetections);
+  const labels = useMemo(() => trackLabels(videoDetections), [videoDetections]);
   const owners = new Map(
     [...trackOwners(trackClaims(snapshot?.state.targetLocks ?? [], matchId))].map(([trackId, playerId]) => [
       trackId,

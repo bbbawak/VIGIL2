@@ -1,6 +1,6 @@
 /**
- * Optional, off by default: follow one person-marked player for up to 30 seconds with SAM 2.1.
- * Results are kept apart from detections, target locks, events and stats. They never identify anyone.
+ * Optional, off by default: follow one person-marked player with SAM 2.1 until they are lost.
+ * A result identifies nobody and changes no match data until a person confirms it (see follows.ts).
  */
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -20,10 +20,10 @@ export type DeepReviewView = {
 type Job = DeepReviewView & { source: string; fingerprint: string; attempts: number; lease?: { token: string; until: number } };
 export type DeepRunner = (request: { video: string; startSec: number; durationSec: number; box: DeepBox }, onProgress: (done: number, total: number) => boolean) => Promise<{ observations: DeepObservation[]; stoppedAtSec: number | null; elapsedSec: number }>;
 
-export const DEEP_REVIEW_MAX_SEC = 30;
+export const DEEP_REVIEW_MAX_SEC = 600;
 const STEP = 0.25;
 const LEASE_MS = 120_000;
-const RUN_LIMIT_MS = 10 * 60_000;
+const RUN_LIMIT_MS = 60 * 60_000;
 
 export function deepReviewEnabled() {
   return process.env.VIGIL2_DEEP_REVIEW === "enabled" && !!process.env.VIGIL2_SAM_DIR && !!process.env.SPORT_VIGIL_PYTHON;

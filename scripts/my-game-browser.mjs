@@ -1,4 +1,4 @@
-/** Parent path on the My kid page with a real clip: add a player, upload, tap stats, undo, follow, analyze, confirm.
+/** Parent path on the My kid page with a real clip: add a player, upload, tap stats, undo, follow, confirm the follow, analyze, pick a box.
  * node scripts/my-game-browser.mjs CLIP SECOND X1 Y1 X2 Y2 SCREENSHOT_DIR --local-authorized-clip
  * Uses throwaway state and credentials. */
 import assert from "node:assert/strict";
@@ -19,7 +19,7 @@ delete env.SPORT_VIGIL_PUBLIC_ORIGIN; // match start-local.sh
 const port=await new Promise((ok,no)=>{const s=net.createServer();s.on("error",no);s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>ok(p))})});
 const base="http://127.0.0.1:"+port;
 let server,worker,browser,page,step="starting";
-const limit=setTimeout(()=>{console.error("Error: timed out while "+step);for(const p of [worker,server])p?.kill("SIGKILL");process.exit(1);},6*60_000);limit.unref();
+const limit=setTimeout(()=>{console.error("Error: timed out while "+step);for(const p of [worker,server])p?.kill("SIGKILL");process.exit(1);},9*60_000);limit.unref();
 try{
  mkdirSync(env.YOLO_CONFIG_DIR,{recursive:true,mode:0o700});mkdirSync(shots,{recursive:true});
  server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port",String(port)],{env,stdio:"ignore"});
@@ -48,22 +48,26 @@ try{
  await page.screenshot({path:path.join(shots,"1-stats.png"),fullPage:true});
  step="following the player";await seek(t);await button("Mark a player").click();await page.locator(".sport-video").first().scrollIntoViewIfNeeded();
  const r=await page.locator(".deep-draw").boundingBox();await page.mouse.move(r.x+box[0]*r.width,r.y+box[1]*r.height);await page.mouse.down();await page.mouse.move(r.x+box[2]*r.width,r.y+box[3]*r.height,{steps:6});await page.mouse.up();
- await button("Follow this player").click();const line=page.getByText(/Box shown in \d+ of \d+ samples/);await line.waitFor({timeout:200_000});const followed=await line.textContent();
+ await button("Follow this player").click();const line=page.getByText(/Box shown in \d+ of \d+ samples/);await line.waitFor({timeout:320_000});const followed=await line.textContent();
  await seek(t+5);await page.locator(".deep-box").waitFor();await page.locator(".sport-video").first().screenshot({path:path.join(shots,"2-following.png")});
- step="analyzing";await button("Start analysis").click();await page.getByText(/Match samples analyzed/).waitFor({timeout:200_000});
- step="confirming the player";await seek(t);const state=await (await context.request.get(base+"/api/sport")).json();
+ step="confirming the follow";await seek(t+6);await button("Only up to 0:"+String(Math.floor(t+6)).padStart(2,"0")).click();await page.getByRole("heading",{name:"Sam's game"}).waitFor();
+ const onFilm=async()=>(await page.locator(".sport-stat > div",{hasText:"confirmed on film"}).locator("strong").textContent())?.trim();await page.getByText("confirmed on film").waitFor();assert.equal(await onFilm(),"0:06");
+ await seek(t+5);await page.locator(".deep-box").waitFor();assert.equal(await stat("passes completed"),"1/2");
+ step="removing and saving the whole follow";await page.getByRole("button",{name:/^Remove 0:\d\d to 0:\d\d$/}).click();await page.getByText("Play it back. Is the box on Sam the whole time?").waitFor();await button("Yes, count all of it").click();await page.getByText("confirmed on film").waitFor();const followedOnFilm=await onFilm();
+ step="analyzing";await button("Start analysis").click();await page.getByText(/Match samples analyzed/).waitFor({timeout:320_000});
+ step="confirming the player";await button("Add another stretch").click();await button("Yes, that's Sam").waitFor({state:"detached"});await seek(t);const state=await (await context.request.get(base+"/api/sport")).json();
  const iou=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i);};
  const best=state.state.detections.filter(d=>Math.abs(d.tSec-t)<.05).map(d=>({d,i:iou(d.bbox,box)})).sort((a,b)=>b.i-a.i)[0];assert.ok(best?.i>.4,"The detector did not see the player at the marked second");
  await page.locator(`button[title="${best.d.trackId}"]`).click();await button("Yes, that's Sam").click();await page.getByRole("heading",{name:"Sam's game"}).waitFor({timeout:60_000});await page.getByText("confirmed on film").waitFor();
  const confirmed=(await page.locator(".sport-stat > div",{hasText:"confirmed on film"}).locator("strong").textContent())?.trim();
  await seek(t+5);await page.locator(".deep-box").waitFor();assert.equal(await stat("passes completed"),"1/2");await page.screenshot({path:path.join(shots,"3-game.png"),fullPage:true});
- step="making a highlight";await button("Make my highlight").click();await page.getByRole("link",{name:"Download"}).waitFor({timeout:90_000});
+ step="making a highlight";await seek(30);await button("Tackle").click();await page.getByText("Tackle saved at").waitFor();await page.getByLabel("Reel kind").selectOption("BEST");await button("Make my highlight").click();await page.getByRole("link",{name:"Download"}).waitFor({timeout:90_000});
  step="checking the player page";await page.goto(base+"/sport");await page.getByRole("link",{name:/#4 Sam/}).click();await page.getByText("Passes 1/2").waitFor();
  const together=()=>page.evaluate(()=>{const v=document.querySelector(".sport-video");v.scrollIntoView({block:"start"});const b=[...document.querySelectorAll(".quick-log button")].at(-1).getBoundingClientRect(),r=v.getBoundingClientRect();return r.top>=-1&&b.bottom<=window.innerHeight;});
  step="checking the player can be watched while tapping";await page.goto(base+"/sport/film");await page.getByRole("heading",{name:"Sam's game"}).waitFor();await page.waitForTimeout(800);assert.ok(await together(),"The stat buttons do not fit on screen with the video");await page.screenshot({path:path.join(shots,"5-together.png")});
  step="checking phone size";await page.setViewportSize({width:390,height:844});await page.goto(base+"/sport/film");await button("Good pass").waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,"The page is wider than a phone");await page.waitForTimeout(800);assert.ok(await together(),"The stat buttons do not fit on a phone with the video");await page.screenshot({path:path.join(shots,"4-phone.png")});
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({result:"PASS",followed,confirmedOnFilm:confirmed}));
+ console.log(JSON.stringify({result:"PASS",followed,followedOnFilm,confirmedOnFilm:confirmed}));
 }catch(error){console.error("Error while "+step+": "+(error instanceof Error?error.message:error));await page?.screenshot({path:path.join(shots,"failed.png"),fullPage:true}).catch(()=>{});process.exitCode=1;}finally{
  await browser?.close();
  for(const p of [worker,server])if(p&&p.exitCode===null){p.kill("SIGTERM");await new Promise(r=>{p.once("exit",r);setTimeout(r,2000).unref()})}

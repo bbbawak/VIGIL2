@@ -29,6 +29,7 @@ def purge(root: Path, lock: Path, confirm: str|None=None):
     # mkdir is exclusive with start-local.sh. A stale lock must be reviewed manually.
     try: lock.mkdir(mode=0o700)
     except FileExistsError: raise ValueError("Pilot process lock present. Stop all processes and review the lock.")
+    (lock/"pid").write_text(str(os.getpid())) # start-local.sh clears a lock whose owner is gone
     try:
         files,size=inventory(root)
         if confirm is None:return {"status":"DRY_RUN","files":files,"bytes":size}
@@ -36,6 +37,7 @@ def purge(root: Path, lock: Path, confirm: str|None=None):
         shutil.rmtree(root)
         return {"status":"ERASED_LOCAL_RUNTIME","files":files,"bytes":size}
     finally:
+        (lock/"pid").unlink(missing_ok=True)
         lock.rmdir()
 
 if __name__=="__main__":

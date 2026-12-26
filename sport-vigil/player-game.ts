@@ -1,5 +1,6 @@
 import { getSportState } from "./store";
-import type { CoachMark, SportMoment, TargetAppearance, TargetLock } from "./types";
+import { ballNearPlayer, type NearBall } from "./follows";
+import type { CoachMark, MatchEvent, PlayerFollow, SportMoment, TargetAppearance, TargetLock } from "./types";
 
 /** A window covering this much of the video is not a moment. It is the video. */
 export const NON_SPECIFIC_COVERAGE = 0.6;
@@ -34,6 +35,12 @@ export type PlayerGame = {
   moments: GameMoment[];
   nonSpecificWindows: Array<{ startSec: number; endSec: number; labels: string[]; reason: string }>;
   marks: CoachMark[];
+  /** Plays a person tapped for this player. */
+  plays: MatchEvent[];
+  /** Follows a person confirmed. */
+  follows: Array<{ id: string; startSec: number; endSec: number }>;
+  /** Places to check for a touch. Not counted. */
+  nearBall: NearBall[];
   counts: {
     lockedSeconds: number;
     confirmedMoments: number;
@@ -122,8 +129,15 @@ export function buildPlayerGameFrom(input: {
   lock?: TargetLock;
   moments: SportMoment[];
   marks: CoachMark[];
+  plays?: MatchEvent[];
+  follows?: PlayerFollow[];
+  nearBall?: NearBall[];
 }): PlayerGame {
-  const stretches = mergeStretches(lockedAppearances(input.lock));
+  const follows = input.follows ?? [];
+  const stretches = mergeStretches([
+    ...lockedAppearances(input.lock),
+    ...follows.map((row): TargetAppearance => ({ trackId: row.id, startSec: row.startSec, endSec: row.endSec, state: "PROVISIONAL", coachDecision: "CONFIRMED" })),
+  ]);
   const possible: PossibleEpisode[] = (input.lock?.appearances ?? [])
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => row.state === "PROVISIONAL" && !row.coachDecision)
@@ -176,7 +190,7 @@ export function buildPlayerGameFrom(input: {
   }
   const lockedSeconds = stretches.reduce((sum, row) => sum + (row.endSec - row.startSec), 0);
   const confirmedMoments = moments.filter((row) => row.presence === "LOCKED_PRESENT").length;
-  const note = !input.lock
+  const note = !input.lock && !follows.length
     ? "Tap the player once to start."
     : stretches.length
       ? confirmedMoments
@@ -196,6 +210,9 @@ export function buildPlayerGameFrom(input: {
     moments,
     nonSpecificWindows: [...nonSpecific.values()],
     marks: input.marks,
+    plays: input.plays ?? [],
+    follows: follows.map(({ id, startSec, endSec }) => ({ id, startSec, endSec })),
+    nearBall: input.nearBall ?? [],
     counts: {
       lockedSeconds: Math.round(lockedSeconds * 10) / 10,
       confirmedMoments,
@@ -213,7 +230,11 @@ export function buildPlayerGame(matchId: string, playerId: string): PlayerGame {
   const video =
     state.videoSources.find((row) => row.id === lock?.videoSourceId) ??
     state.videoSources.find((row) => row.matchId === matchId && row.storagePath && !/synthetic/i.test(row.label));
+  const follows = state.follows.filter((row) => row.matchId === matchId && row.playerId === playerId && row.videoSourceId === video?.id);
   return buildPlayerGameFrom({
+    follows,
+    plays: state.events.filter((row) => row.matchId === matchId && !row.rejected && row.broadcast !== "REPLAY" && (row.fromPlayerId === playerId || row.toPlayerId === playerId)),
+    nearBall: follows.length ? ballNearPlayer(follows, state.ballDetections, state.detections, video?.width && video.height ? video.width / video.height : undefined) : [],
     matchId,
     playerId,
     videoSourceId: video?.id,

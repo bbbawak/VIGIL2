@@ -409,7 +409,19 @@ export type CoachMark = {
 };
 
 export type ReelKind = "GAME_REEL" | "SIXTY" | "RECRUITING" | "BEST" | "COACH";
-export type ReelClipSource = "LOCKED_STRETCH" | "MOMENT_PRESENT" | "COACH_MARK";
+/** A follow a person watched and confirmed as one player. path rows are [second, x1, y1, x2, y2], 0 to 1. */
+export type PlayerFollow = {
+  id: string;
+  matchId: string;
+  videoSourceId: string;
+  playerId: string;
+  startSec: number;
+  endSec: number;
+  path: [number, number, number, number, number][];
+  createdAt: string;
+};
+
+export type ReelClipSource = "PLAY" | "LOCKED_STRETCH" | "MOMENT_PRESENT" | "COACH_MARK";
 
 export type ReelClip = {
   startSec: number;
@@ -491,6 +503,7 @@ export type SportState = {
   moments: SportMoment[];
   parentKeeps: ParentKeep[];
   targetLocks: TargetLock[];
+  follows: PlayerFollow[];
   captureTargets: CaptureTarget[];
   events: MatchEvent[];
   observations: CoachingObservation[];
@@ -520,6 +533,7 @@ export function emptySportState(): SportState {
     moments: [],
     parentKeeps: [],
     targetLocks: [],
+    follows: [],
     captureTargets: [],
     events: [],
     observations: [],

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { clock } from "./CoachSignal";
 import type { DeepBox, DeepReviewView } from "@sport-vigil/deep-review";
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -39,11 +40,22 @@ export function useDeepReview(matchId: string, videoSourceId?: string) {
     } catch (e) { setError(e instanceof Error ? e.message : "Deep review failed"); }
     finally { setBusy(false); }
   }
-  return { enabled, job, error, busy, marking, setMarking, mark, setMark, active, send };
+  async function call(body: Record<string, unknown>) {
+    setBusy(true); setError("");
+    try {
+      const res = await fetch("/api/sport/deep-review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matchId, videoSourceId, ...body }) });
+      if (!res.ok) throw new Error((await res.json()).error ?? "That did not work");
+      return true;
+    } catch (e) { setError(e instanceof Error ? e.message : "That did not work"); return false; }
+    finally { setBusy(false); }
+  }
+  return { call, enabled, job, error, busy, marking, setMarking, mark, setMark, active, send };
 }
 type Deep = ReturnType<typeof useDeepReview>;
 
-export function DeepReviewOverlay({ deep, time, videoRef }: { deep: Deep; time: number; videoRef: RefObject<HTMLVideoElement | null> }) {
+type Saved = { id: string; startSec: number; endSec: number; path: [number, number, number, number, number][] };
+
+export function DeepReviewOverlay({ deep, time, videoRef, saved = [], name }: { deep: Deep; saved?: Saved[]; name?: string; time: number; videoRef: RefObject<HTMLVideoElement | null> }) {
   const from = useRef<[number, number] | null>(null);
   const { job, marking, mark, setMark } = deep;
   const at = (e: PointerEvent<HTMLDivElement>): [number, number] => {
@@ -63,24 +75,40 @@ export function DeepReviewOverlay({ deep, time, videoRef }: { deep: Deep; time: 
     </div>
   );
   const row = job?.status === "COMPLETE" ? job.observations?.reduce<NonNullable<DeepReviewView["observations"]>[number] | undefined>((best, o) => (!best || Math.abs(o.t - time) < Math.abs(best.t - time) ? o : best), undefined) : undefined;
-  if (!row?.box || Math.abs(row.t - time) > 0.2) return null;
+  if (!row?.box || Math.abs(row.t - time) > 0.2) {
+    const kept = saved.find((item) => time >= item.startSec - 0.2 && time <= item.endSec + 0.2);
+    const at = kept?.path.reduce((best, item) => (Math.abs(item[0] - time) < Math.abs(best[0] - time) ? item : best));
+    return at ? <div aria-hidden="true" className="deep-box" style={place([at[1], at[2], at[3], at[4]])}><span>{name ?? "Marked player"}</span></div> : null;
+  }
   return <div aria-hidden="true" className={`deep-box ${row.state === "FOUND" ? "" : "is-unsure"}`} style={place(row.box)}><span>{row.state === "FOUND" ? "Marked player" : "Not confirmed"}</span></div>;
 }
 
-export function DeepReviewPanel({ deep, selected, seek, videoRef }: { deep: Deep; selected?: { tSec: number; bbox: DeepBox }; seek: (t: number) => void; videoRef: RefObject<HTMLVideoElement | null> }) {
+export type FollowFor = { playerId: string; name: string; time: number; saved: Saved[]; onSaved: () => Promise<unknown> };
+
+export function DeepReviewPanel({ deep, selected, seek, videoRef, player }: { deep: Deep; player?: FollowFor; selected?: { tSec: number; bbox: DeepBox }; seek: (t: number) => void; videoRef: RefObject<HTMLVideoElement | null> }) {
   const { enabled, job, error, busy, marking, setMarking, mark, setMark, active, send } = deep;
+  const [said, setSaid] = useState("");
   if (!enabled) return null;
+  const savedJob = player?.saved.find((row) => row.id === `follow:${job?.id}`);
+  async function keep(untilSec?: number) {
+    if (!player || !job) return;
+    const ok = await deep.call({ action: "confirm", playerId: player.playerId, reviewId: job.id, untilSec });
+    if (ok) { await player.onSaved(); setSaid(`Saved as ${player.name}.`); }
+  }
+  async function drop(followId: string) {
+    if (await deep.call({ action: "remove", followId })) { await player?.onSaved(); setSaid("Removed."); }
+  }
   const rows = job?.observations ?? [];
   const found = rows.filter((r) => r.state === "FOUND");
   const stop = job?.stoppedAtSec;
   return (
     <section className="sport-card" style={{ marginTop: ".75rem" }} aria-label="Deep review">
-      <h3>Deep review (experimental)</h3>
-      <p className="sport-meta">Mark one player and follow them for up to 30 seconds. It runs on this computer and takes a minute or two. It does not identify anyone or change stats.</p>
+      <h3>{player ? `Follow ${player.name} through the game` : "Deep review (experimental)"}</h3>
+      <p className="sport-meta">{player ? `Mark ${player.name} once. We follow them until they are hidden or leave the picture, up to ten minutes at a time. You check it before it counts.` : "Mark one player and follow them until they are lost, up to ten minutes at a time. It runs on this computer. It does not identify anyone or change stats."}</p>
       {active ? (
         <>
-          <p role="status" className="sport-meta">{job!.status === "QUEUED" ? "Waiting for the analysis worker" : `Following the player · ${job!.done} / ${job!.total}`}</p>
-          <progress value={job!.done} max={job!.total} style={{ width: "100%", accentColor: "#8df5ba" }} aria-label="Deep review progress" />
+          <p role="status" className="sport-meta">{job!.status === "QUEUED" ? "Waiting for the analysis worker" : `Following the player · reached ${clock(job!.startSec + job!.done * 0.25)} in the video`}</p>
+          <progress {...(job!.total > 240 ? {} : { value: job!.done, max: job!.total })} style={{ width: "100%", accentColor: "#8df5ba" }} aria-label="Deep review progress" />
           <button type="button" className="sport-btn" disabled={busy} onClick={() => void send({ action: "cancel" })}>Cancel deep review</button>
         </>
       ) : marking ? (
@@ -96,11 +124,22 @@ export function DeepReviewPanel({ deep, selected, seek, videoRef }: { deep: Deep
           {job?.status === "COMPLETE" ? (
             <div role="status">
               <p>Box shown in {found.length} of {rows.length} samples, {job.startSec.toFixed(1)}s to {(found.at(-1)?.t ?? job.startSec).toFixed(1)}s.</p>
-              <p className="sport-meta">{stop != null ? `Stopped at ${stop.toFixed(1)}s because the player was hidden or the box jumped. Mark them again there to continue.` : "Watch it back to check the box stays on the right player, especially in crowds."}</p>
+              <p className="sport-meta">{stop != null ? `Stopped at ${stop.toFixed(1)}s because the player was hidden or the box jumped. Mark them again when they are clear to continue.` : "Watch it back to check the box stays on the right player, especially in crowds."}</p>
               <div className="sport-timeline">
                 <button type="button" className="sport-chip" onClick={() => seek(job.startSec)}>View start</button>
                 {stop != null ? <button type="button" className="sport-chip" onClick={() => seek(stop)}>View stop {stop.toFixed(1)}s</button> : null}
               </div>
+              {player && found.length > 1 ? (
+                savedJob ? <p className="sport-meta">Counted for {player.name}: {clock(savedJob.startSec)} to {clock(savedJob.endSec)}.</p> : (
+                  <div style={{ marginTop: ".5rem" }}>
+                    <p><strong>Play it back. Is the box on {player.name} the whole time?</strong></p>
+                    <div className="sport-form">
+                      <button type="button" className="sport-btn" disabled={busy} onClick={() => void keep()}>Yes, count all of it</button>
+                      <button type="button" className="sport-btn is-quiet" disabled={busy || player.time < job.startSec + 0.25 || player.time > found.at(-1)!.t} onClick={() => void keep(player.time)}>Only up to {clock(player.time)}</button>
+                    </div>
+                  </div>
+                )
+              ) : null}
             </div>
           ) : null}
           {job?.status === "FAILED" ? <p role="status" className="sport-meta">{job.note}</p> : null}
@@ -110,6 +149,18 @@ export function DeepReviewPanel({ deep, selected, seek, videoRef }: { deep: Deep
           </div>
         </>
       )}
+      {said ? <p role="status" className="sport-meta">{said}</p> : null}
+      {player?.saved.length ? (
+        <div className="sport-list">
+          {player.saved.map((row) => (
+            <div key={row.id} className="sport-row">
+              <button type="button" className="sport-chip is-on" onClick={() => seek(row.startSec)}>{clock(row.startSec)}–{clock(row.endSec)} {player.name}</button>
+              <button type="button" className="sport-chip" onClick={() => seek(row.endSec)}>Go to end</button>
+              <button type="button" className="sport-chip" disabled={busy} aria-label={`Remove ${clock(row.startSec)} to ${clock(row.endSec)}`} onClick={() => void drop(row.id)}>Remove</button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {error ? <p role="alert" className="sport-meta">{error}</p> : null}
     </section>
   );

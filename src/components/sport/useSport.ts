@@ -26,14 +26,17 @@ export function useSport() {
     try {
       const res = await fetch("/api/sport", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-vigil-light": "1" },
         body: JSON.stringify(body),
       });
       const data = (await res.json()) as SportSnapshot & { error?: string; answer?: AnalystAnswer; snapshot?: SportSnapshot };
       if (!res.ok) throw new Error(data.error ?? "Action failed");
       if (data.answer && body.action === "ask") setAnswer(data.answer);
-      if (data.snapshot) setSnapshot(data.snapshot);
-      else if (data.state) setSnapshot(data);
+      const next = data.snapshot ?? (data.state ? data : undefined);
+      if (next) setSnapshot((old) => next.state.detections ? next : {
+        ...next,
+        state: { ...next.state, detections: old?.state.detections ?? [], ballDetections: old?.state.ballDetections ?? [], tracks: old?.state.tracks ?? [] },
+      });
       return data;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Action failed");

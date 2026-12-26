@@ -98,6 +98,7 @@ export type SportSnapshot = {
       matchEvidenceIds?: string[];
       createdAt?: string;
     }>;
+    follows: Array<{ id: string; matchId: string; videoSourceId: string; playerId: string; startSec: number; endSec: number; path: [number, number, number, number, number][] }>;
     coachMarks?: Array<{
       id: string;
       matchId: string;
@@ -205,6 +206,8 @@ export type PlayerGameView = {
   }>;
   nonSpecificWindows: Array<{ startSec: number; endSec: number; labels: string[]; reason: string }>;
   marks: NonNullable<SportSnapshot["state"]["coachMarks"]>;
+  follows: Array<{ id: string; startSec: number; endSec: number }>;
+  nearBall: Array<{ startSec: number; endSec: number }>;
   counts: { lockedSeconds: number; confirmedMoments: number; possibleMoments: number; byLabel: Record<string, number>; marks: number };
   note: string;
 };

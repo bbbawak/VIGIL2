@@ -14,7 +14,7 @@ unlock(){ rm -f "$RUNTIME_LOCK/pid"; rmdir "$RUNTIME_LOCK" 2>/dev/null || true; 
 if ! mkdir "$RUNTIME_LOCK" 2>/dev/null; then
   sleep 1 # let a copy that is starting right now write its pid
   owner="$(cat "$RUNTIME_LOCK/pid" 2>/dev/null || true)"
-  if [[ -n "$owner" ]] && ps -p "$owner" -o command= 2>/dev/null | grep -q start-local; then echo "VIGIL2 is already running."; exit 1; fi
+  if [[ -n "$owner" ]] && ps -p "$owner" -o command= 2>/dev/null | grep -Eq 'start-local|purge-private-pilot'; then echo "VIGIL2 is already running."; exit 1; fi
   echo "Clearing the lock left by a copy that did not shut down cleanly."
   unlock
   mkdir "$RUNTIME_LOCK" 2>/dev/null || { echo "Private runtime already active or lock needs manual review."; exit 1; }

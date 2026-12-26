@@ -25,7 +25,7 @@ export function trackLabels(rows: LabeledRow[]): Map<string, string> {
 
 /** "P23", "p 23", "player 23" → "P23". Anything else is not a track label. */
 export function normalizeLabel(text: string): string | undefined {
-  const match = /^\s*(?:p|player)\s*#?\s*(\d{1,4})\s*$/i.exec(text);
+  const match = /^\s*(?:p|player)\s*#?\s*(\d{1,6})\s*$/i.exec(text);
   return match ? `P${Number(match[1])}` : undefined;
 }
 

@@ -35,9 +35,13 @@ export async function GET() {
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "");
+  // Sampled boxes are most of a long match and no action here changes them, so the page keeps its copy.
+  const light = request.headers.get("x-vigil-light") === "1" && action !== "ensure";
+  const slim = () => { const snap = sportSnapshot(); return light ? { ...snap, state: { ...snap.state, detections: undefined, ballDetections: undefined, tracks: undefined } } : snap; };
+  const reply = () => Response.json(slim());
   try {
     ensureWorkspace();
-    if (action === "ensure") return Response.json(sportSnapshot());
+    if (action === "ensure") return reply();
     if (action === "create_match") {
       const snap = sportSnapshot();
       const org = snap.state.organizations[0];
@@ -48,7 +52,7 @@ export async function POST(request: Request) {
         name: String(body.name ?? "New match").trim() || "New match",
         teams: team ? [{ teamId: team.id, side: "HOME", kit: "TEAM_A" }] : [],
       });
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "add_player") {
       const snap = sportSnapshot();
@@ -63,13 +67,13 @@ export async function POST(request: Request) {
         primaryPosition: asPosition(body.position),
       });
       addRosterEntry({ teamId: team.id, playerId: player.id, jerseyNumber: player.jerseyNumber, position: player.primaryPosition });
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "add_photo") return Response.json({error:"Use the authenticated photo upload endpoint."},{status:400});
     if (action === "attach_synthetic") {
       if(process.env.NODE_ENV==="production"||process.env.SPORT_VIGIL_PRIVATE_PILOT==="enabled")return Response.json({error:"Synthetic demo is disabled in private pilot mode."},{status:403});
       attachSyntheticClip(String(body.matchId ?? ""));
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "record_event") {
       recordCoachEvent({
@@ -83,11 +87,11 @@ export async function POST(request: Request) {
         result: body.result ? (String(body.result) as EventResult) : undefined,
         note: body.note ? String(body.note) : undefined,
       });
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "remove_event") {
       rejectEvent(String(body.eventId ?? ""), "Removed by the reviewer.");
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "observe") {
       recordObservation({
@@ -96,7 +100,7 @@ export async function POST(request: Request) {
         summary: String(body.summary ?? ""),
         eventIds: Array.isArray(body.eventIds) ? body.eventIds.map(String) : [],
       });
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "drill") {
       generateDrill({
@@ -110,13 +114,13 @@ export async function POST(request: Request) {
         coachingPoints: Array.isArray(body.coachingPoints) ? body.coachingPoints.map(String) : [],
         successMetrics: Array.isArray(body.successMetrics) ? body.successMetrics.map(String) : [],
       });
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "set_capture_target") {
       const confirmPreview=body.previewId!==undefined||body.detectionId!==undefined?verifyPreviewSelection({matchId:String(body.matchId??""),previewId:String(body.previewId??""),detectionId:String(body.detectionId??""),previewBox:body.previewBox}):undefined;
       setCaptureTarget({matchId:String(body.matchId??""),playerId:String(body.playerId??""),teamId:String(body.teamId??""),jerseyNumber:body.jerseyNumber===undefined||body.jerseyNumber===""?undefined:Number(body.jerseyNumber),shirtColor:String(body.shirtColor??""),description:body.description===undefined?undefined:String(body.description),previewBox:body.previewBox,confirmed:body.confirmed===true});
       confirmPreview?.();
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "target_analysis") return Response.json({analysis:targetAnalysis(String(body.matchId??""),String(body.playerId??""))});
     if (action === "lock_target") {
@@ -129,19 +133,19 @@ export async function POST(request: Request) {
         tSec: Number(body.tSec ?? 0),
         mode: body.mode === "add" ? "add" : "replace",
       });
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "remove_identity") {
       removeTrackIdentity(String(body.lockId ?? ""), String(body.trackId ?? ""));
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "keep_clip") {
       keepClipForPlayer({ momentId: String(body.momentId ?? ""), playerId: String(body.playerId ?? "") });
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "release_clip") {
       releaseParentKeep(String(body.keepId ?? ""));
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "player_game") {
       const matchId = String(body.matchId ?? "");
@@ -150,12 +154,12 @@ export async function POST(request: Request) {
     }
     if (action === "rediscover") {
       const result = await rediscoverTarget(String(body.lockId ?? ""));
-      return Response.json({ result, snapshot: sportSnapshot() });
+      return Response.json({ result, snapshot: slim() });
     }
     if (action === "decide_episode") {
       const decision = body.decision === "REJECTED" ? "REJECTED" : "CONFIRMED";
       decideEpisode(String(body.lockId ?? ""), Number(body.index), decision);
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "coach_mark") {
       addCoachMark({
@@ -167,15 +171,15 @@ export async function POST(request: Request) {
         kind: String(body.kind ?? "") as CoachMarkKind,
         note: body.note ? String(body.note) : undefined,
       });
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "remove_mark") {
       removeCoachMark(String(body.markId ?? ""));
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "drill_from_mark") {
       drillFromMark(String(body.markId ?? ""), String(body.drillId ?? ""));
-      return Response.json(sportSnapshot());
+      return reply();
     }
     if (action === "coach_me") {
       const answer = await coachMe(String(body.matchId ?? ""), String(body.playerId ?? ""), String(body.question ?? ""), {
@@ -188,11 +192,11 @@ export async function POST(request: Request) {
       if (!REEL_KINDS.includes(kind)) throw new Error("Unknown reel kind.");
       const reel = planReel(String(body.matchId ?? ""), String(body.playerId ?? ""), kind);
       const rendered = reel.clips.length ? await renderReel(reel.id) : reel;
-      return Response.json({ reel: rendered, snapshot: sportSnapshot() });
+      return Response.json({ reel: rendered, snapshot: slim() });
     }
     if (action === "ask") {
       const answer = answerFromLedger(String(body.matchId ?? ""), String(body.question ?? ""));
-      return Response.json({ answer, snapshot: sportSnapshot() });
+      return Response.json({ answer, snapshot: slim() });
     }
     return Response.json({ error: "Unknown action" }, { status: 400 });
   } catch (error) {

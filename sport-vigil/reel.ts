@@ -7,7 +7,7 @@ import { promisify } from "util";
 import { probeVideo } from "./decode";
 import { buildPlayerGame, type PlayerGame } from "./player-game";
 import { getSportState, mutateSport } from "./store";
-import type { CoachMark, CoachMarkKind, HighlightReel, ReelClip, ReelKind } from "./types";
+import type { CoachMark, CoachMarkKind, HighlightReel, MatchEvent, ReelClip, ReelKind } from "./types";
 import { sportUploadDir } from "./uploads";
 
 const run = promisify(execFile);
@@ -40,6 +40,20 @@ function markClip(mark: CoachMark, durationSec: number | undefined, caption: boo
   };
 }
 
+/** A tap lands just after the play, so the clip mostly looks back. */
+function playClip(play: MatchEvent, durationSec: number | undefined): (ReelClip & { rank: number }) | undefined {
+  const [caption, rank] =
+    play.type === "GOAL" || play.result === "GOAL" ? ["Goal", 0]
+    : play.type === "SHOT" && play.result === "ON_TARGET" ? ["Shot on target", 1]
+    : play.type === "SAVE" ? ["Save", 1]
+    : play.type === "INTERCEPTION" ? ["Interception", 2]
+    : play.type === "TACKLE" ? ["Tackle", 2]
+    : [undefined, 9] as const;
+  if (!caption) return undefined;
+  const clip = { startSec: Math.max(0, play.startSec - 5), endSec: Math.min(durationSec ?? Infinity, play.startSec + 2) };
+  return clip.endSec - clip.startSec >= MIN_CLIP_SEC ? { ...clip, source: "PLAY", refId: play.id, caption, rank: Number(rank) } : undefined;
+}
+
 function inside(stretch: { startSec: number; endSec: number }, startSec: number, endSec: number) {
   return { startSec: Math.max(stretch.startSec, startSec), endSec: Math.min(stretch.endSec, endSec) };
 }
@@ -61,7 +75,7 @@ function machineClips(game: PlayerGame): { stretches: ReelClip[]; moments: ReelC
   return { stretches, moments };
 }
 
-const SOURCE_PRIORITY: Record<ReelClip["source"], number> = { COACH_MARK: 2, MOMENT_PRESENT: 1, LOCKED_STRETCH: 0 };
+const SOURCE_PRIORITY: Record<ReelClip["source"], number> = { PLAY: 3, COACH_MARK: 2, MOMENT_PRESENT: 1, LOCKED_STRETCH: 0 };
 
 function sameLabel(a: ReelClip, b: ReelClip) {
   return a.source === b.source && a.refId === b.refId && a.caption === b.caption;
@@ -103,15 +117,19 @@ function mergeClips(clips: ReelClip[]): ReelClip[] {
 export function planReelFrom(game: PlayerGame, kind: ReelKind): { clips: ReelClip[]; note: string } {
   const machine = machineClips(game);
   const marks = game.marks;
+  const ranked = game.plays.flatMap((row) => playClip(row, game.durationSec) ?? []).sort((a, b) => a.rank - b.rank || a.startSec - b.startSec);
+  const plays: ReelClip[] = ranked.map(({ startSec, endSec, source, refId, caption }) => ({ startSec, endSec, source, refId, caption }));
   let clips: ReelClip[] = [];
   if (kind === "BEST") {
-    clips = mergeClips(
-      marks.filter((row) => row.kind === "GREAT_EXAMPLE" || row.kind === "GOOD_DECISION").map((row) => markClip(row, game.durationSec, true)),
-    );
+    clips = mergeClips([
+      ...plays,
+      ...marks.filter((row) => row.kind === "GREAT_EXAMPLE" || row.kind === "GOOD_DECISION").map((row) => markClip(row, game.durationSec, true)),
+    ]);
   } else if (kind === "COACH") {
     clips = mergeClips(marks.map((row) => markClip(row, game.durationSec, true)));
   } else if (kind === "SIXTY") {
-    const ranked = [
+    const order = [
+      ...plays,
       ...[...marks]
         .filter((row) => row.kind === "GREAT_EXAMPLE" || row.kind === "GOOD_DECISION")
         .sort((a, b) => MARK_RANK[a.kind] - MARK_RANK[b.kind])
@@ -121,7 +139,7 @@ export function planReelFrom(game: PlayerGame, kind: ReelKind): { clips: ReelCli
     ];
     let total = 0;
     const picked: ReelClip[] = [];
-    for (const clip of ranked) {
+    for (const clip of order) {
       if (total >= SIXTY_CAP_SEC) break;
       const room = SIXTY_CAP_SEC - total;
       const length = clip.endSec - clip.startSec;
@@ -136,12 +154,12 @@ export function planReelFrom(game: PlayerGame, kind: ReelKind): { clips: ReelCli
     const withMarks = marks
       .filter((row) => kind === "GAME_REEL" || row.kind === "GREAT_EXAMPLE" || row.kind === "GOOD_DECISION")
       .map((row) => markClip(row, game.durationSec, kind === "GAME_REEL"));
-    clips = mergeClips([...machine.stretches, ...machine.moments, ...withMarks]);
+    clips = mergeClips([...machine.stretches, ...machine.moments, ...withMarks, ...plays]);
     if (kind === "RECRUITING") {
       const joined: ReelClip[] = [];
       for (const clip of clips) {
         const last = joined[joined.length - 1];
-        const machine = (row: ReelClip) => row.source !== "COACH_MARK";
+        const machine = (row: ReelClip) => row.source !== "COACH_MARK" && row.source !== "PLAY";
         if (last && last.endSec === clip.startSec && machine(last) && machine(clip)) last.endSec = clip.endSec;
         else joined.push({ ...clip });
       }
@@ -150,7 +168,7 @@ export function planReelFrom(game: PlayerGame, kind: ReelKind): { clips: ReelCli
   }
   const total = clips.reduce((sum, clip) => sum + (clip.endSec - clip.startSec), 0);
   const note = clips.length
-    ? `${clips.length} clip${clips.length === 1 ? "" : "s"}, ${total.toFixed(1)}s. Only stretches where the player is locked, and moments a coach marked.`
+    ? `${clips.length} clip${clips.length === 1 ? "" : "s"}, ${total.toFixed(1)}s. Only stretches where the player is locked, and moments a coach marked${clips.some((clip) => clip.source === "PLAY") ? " or a viewer tapped" : ""}.`
     : kind === "BEST" || kind === "COACH"
       ? "No coach marks yet. This reel is built only from coach marks."
       : "No locked stretch is long enough for a clip, and no coach marks yet.";

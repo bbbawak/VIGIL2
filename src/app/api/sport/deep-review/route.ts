@@ -1,3 +1,4 @@
+import { confirmFollow, removeFollow } from "@sport-vigil/follows";
 import { cancelDeepReview, deepReviewEnabled, getDeepReview, startDeepReview } from "@sport-vigil/deep-review";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,8 @@ export async function POST(request: Request) {
   try {
     if (body.action === "start") return response({ job: startDeepReview(body.matchId, body.videoSourceId, body.startSec, body.box) }, 202);
     if (body.action === "cancel") return response({ job: cancelDeepReview(body.matchId, body.videoSourceId) });
+    if (body.action === "confirm") return response({ follow: confirmFollow({ matchId: body.matchId, videoSourceId: body.videoSourceId, playerId: String(body.playerId ?? ""), reviewId: String(body.reviewId ?? ""), untilSec: typeof body.untilSec === "number" ? body.untilSec : undefined }) });
+    if (body.action === "remove") { removeFollow(String(body.followId ?? "")); return response({ removed: true }); }
     return response({ error: "Unknown deep review action." }, 400);
   } catch (error) { return response({ error: error instanceof Error ? error.message : "Deep review failed" }, 409); }
 }
