@@ -52,3 +52,5 @@ Authorized independently labeled youth soccer holdout with IDF1 and false-assign
 The GitHub Actions workflow installs FFmpeg before running the synthetic-video integration tests. It runs the TypeScript typecheck, sports test suite, lint and production build, plus the Python worker unit tests. A green CI run validates software behavior only; it does not certify model accuracy, real-match identity continuity, ball recall, event recognition, device capture or commercial readiness.
 
 CI worker tests are scoped to pull requests and import the worker package from the configured `PYTHONPATH`.
+
+Worker unit tests are run from the `worker` package path on pull requests; they are not included in pushes to `main` until the worker test module is part of the base branch.
