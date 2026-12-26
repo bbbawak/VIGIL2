@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - work/ball-tiled-detection-20261226
   workflow_dispatch:
 
 permissions:
@@ -39,7 +40,7 @@ jobs:
         run: node scripts/target-studio-browser.mjs
 
   python-worker-tests:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.ref_name == 'work/ball-tiled-detection-20261226'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

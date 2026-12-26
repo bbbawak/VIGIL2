@@ -49,8 +49,8 @@ The current detector uses Ultralytics YOLO, which is AGPL-3.0: a public or comme
 Authorized independently labeled youth soccer holdout with IDF1 and false-assignment metrics; small-ball precision/recall and event acceptance; real physical mobile camera checks and full 90-minute real-match throughput/cost; privacy/retention/deletion, collaboration/multi-tenant authorization, independent security and model licensing reviews; an explicitly approved persistent hosting environment. No public deployment or paid compute was created.
 ## Continuous integration
 
-The GitHub Actions workflow installs FFmpeg before running the synthetic-video integration tests. It runs the TypeScript typecheck, sports test suite, lint and production build, plus the Python worker unit tests. A green CI run validates software behavior only; it does not certify model accuracy, real-match identity continuity, ball recall, event recognition, device capture or commercial readiness.
+The GitHub Actions workflow installs FFmpeg and Chromium before its synthetic-video and browser integration checks. It runs the TypeScript typecheck, sports test suite, lint, production build, simulated camera/loss/reselection/upload browser flow, and Python worker unit tests. A green CI run validates software behavior only; it does not certify model accuracy, real-match identity continuity, ball recall, event recognition, physical device capture or commercial readiness.
 
-CI worker tests are scoped to pull requests and import the worker package from the configured `PYTHONPATH`.
+CI runs on pull requests and pushes to `main` and this PR branch. Python worker tests are included on pull requests and pushes to this PR branch; they import the worker package from the configured `PYTHONPATH`.
 
-Worker unit tests are run from the `worker` package path on pull requests; they are not included in pushes to `main` until the worker test module is part of the base branch.
+Worker unit tests are not included in pushes to `main` until the worker test module is part of the base branch.
