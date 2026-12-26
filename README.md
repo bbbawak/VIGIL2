@@ -47,3 +47,6 @@ The browser test creates a separate disposable state, synthetic recording and cr
 The current detector uses Ultralytics YOLO, which is AGPL-3.0: a public or commercial launch needs an Ultralytics commercial license, compliance with the AGPL, or a different detector. Confirm training-data terms for the ReID weights too. SAM 2.1 is Apache-2.0.
 
 Authorized independently labeled youth soccer holdout with IDF1 and false-assignment metrics; small-ball precision/recall and event acceptance; real physical mobile camera checks and full 90-minute real-match throughput/cost; privacy/retention/deletion, collaboration/multi-tenant authorization, independent security and model licensing reviews; an explicitly approved persistent hosting environment. No public deployment or paid compute was created.
+## Continuous integration
+
+The GitHub Actions workflow installs FFmpeg before running the synthetic-video integration tests. It runs the TypeScript typecheck, sports test suite, lint and production build, plus the Python worker unit tests. A green CI run validates software behavior only; it does not certify model accuracy, real-match identity continuity, ball recall, event recognition, device capture or commercial readiness.
