@@ -1,0 +1,40 @@
+# Player and ball detector comparison
+
+26 December 2026, Apple M3 Pro. Reproduce with `scripts/benchmark-detectors.py`. No model was trained on these pictures.
+
+- **Players:** 124 frames at 1920x1080 from 15 professional broadcast clips; 2,858 labelled people, 1,147 of them under 50 pixels tall. Crowd and benches are unlabelled, so boxes outside the area covered by labelled people are not judged.
+- **Ball:** 396 frames of one amateur match filmed on a phone; 219 balls. A ball counts as found when its centre is within one ball width (at least 8 pixels).
+
+| Detector | AP | Players found | Small players found | Precision | Balls found at 1 wrong per 10 pictures | Balls found at any score | ms per picture |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| D-FINE small, 6 close-ups | 0.782 | 94.5% | 90.0% | 92.2% | 26.5% | 99.1% | 206 |
+| RF-DETR medium, 6 close-ups | 0.759 | 94.1% | 87.0% | 88.9% | 41.1% | 94.5% | 233 |
+| D-FINE medium, 640 | 0.738 | 94.0% | 86.7% | 97.6% | 28.8% | 81.7% | 79 |
+| YOLO11n, 1280 | 0.709 | 89.7% | 79.3% | 94.3% | 19.2% | 38.4% | 19 |
+| D-FINE small, 640 | 0.698 | 93.3% | 85.8% | 96.0% | 22.8% | 79.5% | 43 |
+| D-FINE medium, 1280 | 0.659 | 86.2% | 81.9% | 90.6% | 32.9% | 91.8% | 118 |
+| D-FINE small, 1280 | 0.649 | 89.3% | 83.0% | 94.8% | 25.6% | 91.8% | 72 |
+| RF-DETR medium, own size | 0.632 | 93.0% | 84.1% | 97.6% | 20.1% | 71.7% | 86 |
+| RF-DETR small, own size | 0.590 | 92.0% | 82.6% | 96.3% | 12.8% | 68.0% | 45 |
+| YOLO11n, 640 (in use before) | 0.430 | 77.6% | 56.8% | 80.9% | 9.6% | 12.3% | 13 |
+
+Found and precision are at each detector's own best cut-off, chosen on these same pictures, so they are slightly optimistic for all.
+
+**Choice:** D-FINE small with close-ups. The ball needs its own training: the boxes are there (99%), but the scores cannot tell a ball from other things.
+
+## Limits
+
+- Not tested on children, on a full match, or for players on amateur footage beyond earlier short clips.
+- Player frames are from broadcasts. The set is offered as CC BY 4.0, but whether its uploader could license broadcast footage is unclear. Use it for measuring only: never for training, and never redistribute it.
+- The amateur ball test is a single match.
+
+## Licences
+
+| Part | Licence | For a commercial product |
+| --- | --- | --- |
+| D-FINE code and weights | Apache-2.0 | Yes. The weights learned from COCO and Objects365; get legal advice on training-data terms. |
+| RF-DETR nano to large | Apache-2.0 | Yes. XL and 2XL are not Apache. |
+| Ultralytics YOLO | AGPL-3.0 | Only by sharing the source or buying a licence. |
+| SAM 2.1 | Apache-2.0 | Yes |
+| OSNet weights trained on MSMT17 | Data set for research use | **Unresolved.** Replace or get permission before a commercial release. |
+| box2boxcam ball pictures | CC BY 4.0, Thibault Gillard | Yes, with credit |

@@ -12,8 +12,13 @@ function stop(c:ChildProcessWithoutNullStreams|undefined=child){
  if(!c)return;if(child===c){child=undefined;buffer="";if(idle)clearTimeout(idle);idle=undefined;if(pending){const p=pending;pending=undefined;clearTimeout(p.timer);p.reject(new Error("Local inference process stopped"));}}if(c.exitCode===null&&c.signalCode===null){c.kill("SIGTERM");const force=setTimeout(()=>{if(c.exitCode===null&&c.signalCode===null)c.kill("SIGKILL");},2000);force.unref();}
 }
 export function closeWorkerTransport(){stop();}
+/** D-FINE when it is set up, otherwise the original detector. Both answer the same requests. */
+export function detectorProcess(env:Record<string,string|undefined>=process.env){
+ const dfine=env.VIGIL2_DETECTOR==="dfine";
+ return {python:dfine?env.VIGIL2_DETECTOR_PYTHON:env.SPORT_VIGIL_PYTHON,script:path.join(process.cwd(),"scripts",dfine?"detector-bridge.py":"cv-bridge.py")};
+}
 function start(){
- const python=process.env.SPORT_VIGIL_PYTHON;const script=path.join(process.cwd(),"scripts","cv-bridge.py");
+ const {python,script}=detectorProcess();
  if(!python||!path.isAbsolute(python)||!existsSync(python)||!existsSync(script))throw new Error("Configure the local Python runtime and bridge.");
  const c=spawn(python,["-u",script],{cwd:process.cwd(),env:{...process.env,PYTHONDONTWRITEBYTECODE:"1",YOLO_AUTOINSTALL:"false"},stdio:["pipe","pipe","pipe"]});
  child=c;buffer="";keepAwakeWhile(c.pid);
