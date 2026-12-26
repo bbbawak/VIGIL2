@@ -11,6 +11,8 @@ export function privateWorkerUrl():URL {
 export const detectLocalSportFrame:DetectBoxesFn=async(input)=>{
  const primary=await detectLocalFrameAtResolution(input,640);
  if(!Array.isArray(primary)||!input.imageB64)return primary;
+ const primaryHasBall=primary.some(row=>["sports ball","ball","soccer ball","football"].includes(row.className.trim().toLowerCase()));
+ if(primaryHasBall)return primary;
  try{
   const payload={cameraId:"sport-vigil-ball-tiles",at_second:input.atSecond,image_b64:input.imageB64.split(",").pop(),conf:.05,max_det:50,imgsz:640,cols:2,rows:2,overlap:.2,keep_extra:["sports ball"]};
   let status:number;let data:unknown;
