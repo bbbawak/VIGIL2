@@ -8,7 +8,26 @@ export function privateWorkerUrl():URL {
  return url;
 }
 /** Domain-specific, local-first detector. Failure is not an empty successful frame. */
-export const detectLocalSportFrame:DetectBoxesFn=(input)=>detectLocalFrameAtResolution(input,640);
+export const detectLocalSportFrame:DetectBoxesFn=async(input)=>{
+ const primary=await detectLocalFrameAtResolution(input,640);
+ if(!Array.isArray(primary)||!input.imageB64)return primary;
+ try{
+  const payload={cameraId:"sport-vigil-ball-tiles",at_second:input.atSecond,image_b64:input.imageB64.split(",").pop(),conf:.05,max_det:50,imgsz:640,cols:2,rows:2,overlap:.2,keep_extra:["sports ball"]};
+  let status:number;let data:unknown;
+  if(isStdioWorker()){const reply=await requestStdio("/detect-tiles",payload);status=reply.status;data=reply.body;}
+  else{
+   const base=privateWorkerUrl();const target=new URL("detect-tiles",base.href.endsWith("/")?base.href:base.href+"/");
+   const token=process.env.VIGIL_WORKER_TOKEN?.trim();
+   const res=await fetch(target,{method:"POST",headers:{"Content-Type":"application/json",...(token?{"x-vigil-worker-token":token}:{})},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000),redirect:"error"});
+   status=res.status;data=await res.json();
+  }
+  if(status<200||status>=300)return primary;
+  const body=data as {detections?:RawSportBox[];experiment_invalid?:boolean;inference_ok?:boolean;effective_imgsz?:number};
+  if(body.experiment_invalid||body.inference_ok===false||body.effective_imgsz!==640||!Array.isArray(body.detections))return primary;
+  const balls=body.detections.filter(row=>["sports ball","ball","soccer ball","football"].includes(row.className.trim().toLowerCase()));
+  return [...primary,...balls];
+ }catch{return primary;}
+};
 /** Higher resolution is an explicit local benchmark experiment, never automatic remote inference. */
 export async function detectLocalFrameAtResolution({imageB64,atSecond}:Parameters<DetectBoxesFn>[0],imgsz:640|1280):ReturnType<DetectBoxesFn>{
  if(imgsz!==640&&(!isStdioWorker()||imgsz!==1280))return {unavailable:"Higher-resolution inference requires explicit local benchmark transport"};
