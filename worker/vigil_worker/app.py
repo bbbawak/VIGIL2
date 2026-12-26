@@ -102,6 +102,7 @@ class DetectTilesRequest(BaseModel):
     cols: int = 2
     rows: int = 2
     overlap: float = 0.15
+    keep_extra: list[str] | None = None
 
 
 class TrackRequest(BaseModel):
@@ -347,6 +348,33 @@ def _map_tile_box(local: list[float], window: dict[str, Any], frame_w: int, fram
     ]
 
 
+def _dedupe_mapped_boxes(rows: list[dict[str, Any]], threshold: float = 0.35) -> list[dict[str, Any]]:
+    """Suppress same-class duplicates created where overlapping tiles see one object."""
+    kept: list[dict[str, Any]] = []
+    for row in sorted(rows, key=lambda item: float(item.get("confidence", 0.0)), reverse=True):
+        box = row.get("bbox")
+        if not isinstance(box, list) or len(box) != 4:
+            continue
+        x1, y1, x2, y2 = [float(value) for value in box]
+        area = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+        duplicate = False
+        for prior in kept:
+            if prior.get("className") != row.get("className"):
+                continue
+            other = prior["bbox"]
+            ix1, iy1 = max(x1, other[0]), max(y1, other[1])
+            ix2, iy2 = min(x2, other[2]), min(y2, other[3])
+            intersection = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+            other_area = max(0.0, other[2] - other[0]) * max(0.0, other[3] - other[1])
+            union = area + other_area - intersection
+            if union > 0 and intersection / union >= threshold:
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append(row)
+    return kept
+
+
 @app.get("/health")
 def health():
     from . import watcher
@@ -544,7 +572,7 @@ def detect_tiles(body: DetectTilesRequest):
         result = _predict(model, source=crop, verbose=False, conf=conf, imgsz=resolved, max_det=max_det)
         effective = _effective_imgsz(model, resolved)
         effective_values.append(effective)
-        local, raw_count = _boxes_from_result(result)
+        local, raw_count = _boxes_from_result(result, body.keep_extra)
         global_boxes = []
         for det in local:
             mapped_box = {
@@ -571,6 +599,7 @@ def detect_tiles(body: DetectTilesRequest):
                 "effective_imgsz": effective,
             }
         )
+    mapped = _dedupe_mapped_boxes(mapped)
     effective = effective_values[0] if effective_values else resolved
     invalid = any(value != requested for value in effective_values)
     payload = _inference_payload(
