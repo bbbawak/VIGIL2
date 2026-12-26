@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,7 +35,7 @@ jobs:
       - run: npm run build
 
   python-worker-tests:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -47,4 +48,4 @@ jobs:
       - name: Run worker unit tests
         env:
           PYTHONPATH: worker
-        run: python -m unittest worker.vigil_worker.ball_tiles_test
+        run: python -m unittest vigil_worker.ball_tiles_test
