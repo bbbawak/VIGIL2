@@ -1,6 +1,7 @@
 import {spawn, type ChildProcessWithoutNullStreams} from "node:child_process";
 import path from "node:path";
 import {existsSync} from "node:fs";
+import {keepAwakeWhile} from "../keep-awake";
 type Reply={status:number;body:unknown};
 let child:ChildProcessWithoutNullStreams|undefined;
 let pending:{resolve:(value:Reply)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>}|undefined;
@@ -15,7 +16,7 @@ function start(){
  const python=process.env.SPORT_VIGIL_PYTHON;const script=path.join(process.cwd(),"scripts","cv-bridge.py");
  if(!python||!path.isAbsolute(python)||!existsSync(python)||!existsSync(script))throw new Error("Configure the local Python runtime and bridge.");
  const c=spawn(python,["-u",script],{cwd:process.cwd(),env:{...process.env,PYTHONDONTWRITEBYTECODE:"1",YOLO_AUTOINSTALL:"false"},stdio:["pipe","pipe","pipe"]});
- child=c;buffer="";
+ child=c;buffer="";keepAwakeWhile(c.pid);
  c.stderr.resume(); // Never log model input or uncaught payloads.
  c.on("error",()=>stop(c));c.stdin.on("error",()=>stop(c));c.on("exit",()=>stop(c));
  c.stdout.setEncoding("utf8");c.stdout.on("data",(chunk:string)=>{

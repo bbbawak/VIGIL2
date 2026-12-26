@@ -53,6 +53,18 @@ describe("player game", () => {
     assert.deepEqual(game.gaps, [{ startSec: 10, endSec: 13.97, note: "Could not confirm the player here." }]);
   });
 
+  it("does not list the sliver between the last sample and the end of the video as a gap", () => {
+    const game = buildPlayerGameFrom({
+      matchId: "m",
+      playerId: "p",
+      durationSec: 54.03,
+      lock: lock([{ trackId: "t", startSec: 0.25, endSec: 53.75, state: "LOCKED" }]),
+      moments: [],
+      marks: [],
+    });
+    assert.deepEqual(game.gaps, []);
+  });
+
   it("does not treat the same short window returned for most searches as distinct moments", () => {
     const spec = specificity(
       [moment("a", "Shot", 40, 48), moment("b", "Dribble", 40, 48), moment("c", "Celebration", 40, 48), moment("d", "Pass", 300, 306)],

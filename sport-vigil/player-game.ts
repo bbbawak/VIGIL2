@@ -144,13 +144,14 @@ export function buildPlayerGameFrom(input: {
     .map(({ row, index }) => ({ index, trackId: row.trackId, startSec: row.startSec, endSec: row.endSec }));
 
   const gaps: GameGap[] = [];
+  const worthShowing = 0.5; // shorter gaps are only the space between two samples
   if (stretches.length) {
     let cursor = 0;
     for (const stretch of stretches) {
-      if (stretch.startSec > cursor) gaps.push({ startSec: cursor, endSec: stretch.startSec, note: "Could not confirm the player here." });
+      if (stretch.startSec - cursor >= worthShowing) gaps.push({ startSec: cursor, endSec: stretch.startSec, note: "Could not confirm the player here." });
       cursor = Math.max(cursor, stretch.endSec);
     }
-    if (input.durationSec && input.durationSec > cursor) {
+    if (input.durationSec && input.durationSec - cursor >= worthShowing) {
       gaps.push({ startSec: cursor, endSec: input.durationSec, note: "Could not confirm the player here." });
     }
   }

@@ -470,7 +470,7 @@ export function ParentFilm() {
                           {clock(row.startSec)}–{clock(row.endSec)}
                         </button>
                         <span className="sport-meta">
-                          {row.trackIds.map(labelOf).join(", ")} · {(row.endSec - row.startSec).toFixed(1)}s{row.coachConfirmed ? " · confirmed by coach" : ""}
+                          {row.trackIds.map(labelOf).join(", ")} · {(row.endSec - row.startSec).toFixed(1)}s{row.coachConfirmed && !row.trackIds.every((id) => id.startsWith("follow:")) ? " · confirmed by coach" : ""}
                         </span>
                       </div>
                     ))}

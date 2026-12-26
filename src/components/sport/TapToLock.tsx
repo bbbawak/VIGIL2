@@ -55,6 +55,7 @@ export function TapToLock({
   confirm?: { prompt: ReactNode; confirmLabel: string; busy: boolean; onConfirm: (box: Box) => void; extra?: ReactNode };
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const resumeAt = useRef(time); // keep the place in the video when this view opens
   const [typed, setTyped] = useState("");
   const [typedNote, setTypedNote] = useState("");
   const ownLabels = useMemo(() => labels ?? trackLabels(detections), [labels, detections]);
@@ -117,6 +118,7 @@ export function TapToLock({
           controls
           preload="auto"
           src={videoSrc}
+          onLoadedMetadata={(event) => {const v=event.currentTarget;if(resumeAt.current>0&&resumeAt.current<v.duration)v.currentTime=resumeAt.current;resumeAt.current=0;}}
           onTimeUpdate={(event) => onTime(event.currentTarget.currentTime)}
           onSeeked={(event) => onTime(event.currentTarget.currentTime)}
           onLoadedData={(event) => {const v=event.currentTarget;if(v.videoWidth&&v.videoHeight)setDimensions({width:v.videoWidth,height:v.videoHeight});onTime(v.currentTime);}}

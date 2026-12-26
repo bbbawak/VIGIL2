@@ -2,6 +2,7 @@
  * Optional, off by default: follow one person-marked player with SAM 2.1 until they are lost.
  * A result identifies nobody and changes no match data until a person confirms it (see follows.ts).
  */
+import { keepAwakeWhile } from "./keep-awake";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -130,6 +131,7 @@ export const runLocalModel: DeepRunner = (request, onProgress) => new Promise((r
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, VIGIL2_SAM_DIR: process.env.VIGIL2_SAM_DIR, VIGIL2_DEEP_REVIEW_DEVICE: process.env.VIGIL2_DEEP_REVIEW_DEVICE, PYTHONDONTWRITEBYTECODE: "1", PYTORCH_ENABLE_MPS_FALLBACK: "0" } as unknown as NodeJS.ProcessEnv;
   const child = spawn(python, ["-u", path.join(process.cwd(), "scripts", "deep-review.py")], { cwd: process.cwd(), env, stdio: ["pipe", "pipe", "ignore"] });
   children.add(child);
+  keepAwakeWhile(child.pid);
   let buffer = "", settled = false;
   const finish = (fn: () => void) => { if (settled) return; settled = true; clearTimeout(timer); fn(); };
   const fail = (message: string) => finish(() => { child.kill("SIGKILL"); reject(new Error(message)); });
