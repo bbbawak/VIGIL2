@@ -29,7 +29,7 @@ function start(){
  return c;
 }
 export function isStdioWorker(){return process.env.SPORT_VIGIL_DETECTOR_TRANSPORT==="stdio";}
-export function requestStdio(endpoint:"/detect"|"/sport-reid",body:unknown,timeoutMs=120000):Promise<Reply>{
+export function requestStdio(endpoint:"/detect"|"/detect-tiles"|"/sport-reid",body:unknown,timeoutMs=120000):Promise<Reply>{
  if(pending)return Promise.reject(new Error("Local inference process is busy; retry."));
  const line=JSON.stringify({endpoint,body})+"\n";if(Buffer.byteLength(line)>LIMIT)return Promise.reject(new Error("Local inference request too large"));
  if(idle)clearTimeout(idle);const c=child??start();
