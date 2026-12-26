@@ -47,4 +47,4 @@ jobs:
       - name: Run worker unit tests
         env:
           PYTHONPATH: worker
-        run: python -m unittest worker.vigil_worker.ball_tiles_test
+        run: python -m unittest vigil_worker.ball_tiles_test
