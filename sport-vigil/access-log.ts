@@ -22,7 +22,7 @@ export function logAccess(kind: AccessKind, ref?: string, who = currentAccount()
     if (seen.size > 5_000) seen.clear();
     seen.set(key, now);
   }
-  withLocalFileLock(file(), () => {
+  const write = () => withLocalFileLock(file(), () => {
     mkdirSync(sharedDir(), { recursive: true, mode: 0o700 });
     if (existsSync(file()) && readFileSync(file()).length > TRIM_AT) {
       const kept = rows().filter((row) => now - Date.parse(row.at) < KEEP_MS), temp = `${file()}.tmp`;
@@ -31,6 +31,9 @@ export function logAccess(kind: AccessKind, ref?: string, who = currentAccount()
     }
     appendFileSync(file(), JSON.stringify({ at: new Date(now).toISOString(), familyId: who.familyId, accountId: who.accountId, kind, ref } satisfies AccessRow) + "\n", { mode: 0o600 });
   });
+  if (!kind.endsWith("_OPENED")) return write();
+  // A stuck log must not stop a family from watching their own video. Changes and deletions still have to be logged.
+  try { write(); } catch (error) { console.error("Activity log error", error instanceof Error ? error.name : "unknown"); }
 }
 export function accessLog(familyId: string, limit = 100, now = Date.now()) {
   return rows().filter((row) => row.familyId === familyId && now - Date.parse(row.at) < KEEP_MS).slice(-limit).reverse();

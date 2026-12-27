@@ -11,10 +11,8 @@ export function FindAgain({ matchId, videoSourceId, player, busy, seek, onPick }
   const [looking, setLooking] = useState(false);
   const [said, setSaid] = useState("");
   const { name } = player;
-  // The first time the player stops being followed, not the end of the last stretch.
-  const rows = [...player.saved].sort((a, b) => a.startSec - b.startSec);
-  let lostAt = rows[0]?.endSec ?? 0;
-  for (const row of rows) if (row.startSec <= lostAt + 1) lostAt = Math.max(lostAt, row.endSec);
+  // Carry on from the last saved stretch, so skipping a part never brings the viewer back to it.
+  const lostAt = Math.max(0, ...player.saved.map((row) => row.endSec));
   if (player.durationSec && lostAt >= player.durationSec - 1) return null;
   async function look(fromSec: number) {
     setLooking(true); setSaid("");
