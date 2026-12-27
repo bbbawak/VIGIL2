@@ -11,17 +11,13 @@
     "lint": "eslint src sport-vigil",
     "test:sport": "node --import tsx --test sport-vigil/*.test.ts",
     "verify:devices": "python3 scripts/test-device.py",
-    "test:deep-review": "python3 scripts/test-deep-review.py"
+    "test:deep-review": "data/runtime-venv/bin/python scripts/test-deep-review.py",
+    "audit:licences": "data/runtime-venv/bin/python scripts/licence-audit.py"
   },
   "dependencies": {
-    "clsx": "^2.1.1",
-    "hls.js": "^1.7.2",
-    "lucide-react": "^1.39.0",
     "next": "16.5.3",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "twelvelabs-js": "^1.3.4",
-    "zod": "^4.5.4"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

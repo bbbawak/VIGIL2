@@ -3,17 +3,20 @@
 A new, isolated local engineering workspace created on December 24, 2026. The original VIGIL checkout and the previous private pilot are preserved. Reuses the tested standalone soccer architecture, with VIGIL2-specific additions: responsive night-pitch UI, landscape capture guide, original-aspect-ratio detection overlays, cautious player/ball suggested framing, and explicit local detector device selection.
 
 ## Start locally
-This is a **private pilot on one computer**, not ready for the public. It binds only to localhost and rejects public-release configuration. Model weights and Python environment are referenced in place in an authorized local runtime; copies of local worker source live here. No old credentials, footage, rendered clips, state, Git history or model weights were copied. The new runtime generated independent 0600 tokens and 0700 data directories.
+This is a **private pilot on one computer**, not ready for the public. It binds only to localhost and rejects public-release configuration. No old credentials, footage, rendered clips, state, Git history or model weights were copied. The new runtime generated independent 0600 tokens and 0700 data directories.
 
-Prerequisites: Node/Next, FFmpeg and FFprobe, Python CV environment and existing local weights. The installed dependencies in this folder are independent copies. For a new machine, install the locked dependencies with `npm ci` and supply authorized local weights and environment to the setup script; never commit credentials.
+Prerequisites: Node, FFmpeg and FFprobe, Python 3.11 or newer, and the model files. `setup-detector.py` builds a separate Python environment in `data/runtime-venv` from the exact versions in `requirements-runtime.txt`. Never commit credentials or weights.
 
 ```bash
 cd /path/to/VIGIL2
-python3 scripts/setup-local.py /path/to/authorized-local-runtime  # preserves existing config
+npm ci
+python3 scripts/setup-local.py                       # private settings; keeps existing ones
+python3 scripts/setup-detector.py PLAYERS --ball FOLDER --ball-score N --device mps
 npm run typecheck
 npm run test:sport
 npm run verify:devices
 npm run test:deep-review
+npm run audit:licences
 npm run lint
 npm run build
 PORT=3019 bash scripts/start-local.sh
@@ -21,7 +24,7 @@ PORT=3019 bash scripts/start-local.sh
 
 Open http://127.0.0.1:3019/login. Obtain the newly generated operator token privately from `.env.pilot` in your editor. Do not share it in chat. The launch script runs both the private web app and queue worker, stopping them on Ctrl+C.
 
-Device options: `VIGIL2_INFERENCE_DEVICE=cpu` (tested), `mps`, `cuda`, `cuda:N`. Change the value in the private config only after verifying the authorized device, environment and memory. Unsupported devices fail explicitly; no silent CPU fallback. The detector uses the selected backend; OSNet remains CPU until measured separately. No GPU throughput claim.
+Device options: `VIGIL2_INFERENCE_DEVICE=cpu` (tested), `mps`, `cuda`, `cuda:N`. Change the value in the private config only after verifying the authorized device, environment and memory. Unsupported devices fail explicitly; no silent CPU fallback. No GPU throughput claim.
 
 ## Features and evidence boundaries
 
@@ -33,7 +36,7 @@ Device options: `VIGIL2_INFERENCE_DEVICE=cpu` (tested), `mps`, `cuda`, `cuda:N`.
 - **Find a player again:** after the follow stops, the app shows up to 12 people from the next picture, likeliest first, and a person picks. It uses shirt colour, size and position.
 - **Suggested plays:** where the ball was seen by a confirmed player, the app asks "was this a play?" Nothing counts until a person answers.
 - **Families:** the owner invites each family from Account and privacy. Families have separate data, and can delete it, download it, or have old games deleted automatically.
-- **Player and ball detector:** D-FINE (Apache-2.0) once set up with `scripts/setup-detector.py`; without it, the older YOLO detector (AGPL-3.0). Measured results and limits: [docs/DETECTOR-BENCHMARK.md](docs/DETECTOR-BENCHMARK.md). Ball pictures used for training: box2boxcam by Thibault Gillard, CC BY 4.0.
+- **Player and ball detector:** D-FINE (Apache-2.0) and a ball model trained for this project. There is no other detector to fall back to; without it, analysis stops with an error. Measured results and limits: [docs/DETECTOR-BENCHMARK.md](docs/DETECTOR-BENCHMARK.md). Ball pictures used for training: box2boxcam by Thibault Gillard, CC BY 4.0.
 - **Follow a player (Deep review, off by default):** a person draws a box around one player and SAM 2.1 follows them on this computer until they are hidden, leave the picture or the box jumps, for up to ten minutes a mark. It never restarts by itself. The result counts as film of that player only after a person plays it back and confirms all of it, or the part up to a chosen moment. It takes roughly three seconds of work per second of video on an M3 Pro, and it does not detect passes, shots or touches.
 - Review candidates and parent-created personalized clips, coach marks, event-based statistics and highlights. Verified coach labels drive counts. Automatic pass/shot/goal/assist recognition is **not independently established**; no synthetic metric is a real soccer statistic. No unreviewed model prediction is promoted to a verified event.
 - The camera framing guide is visual and the suggested frame is a post-capture overlay; no automatic live camera control or automatic crop export is claimed.

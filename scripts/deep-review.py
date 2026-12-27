@@ -23,13 +23,30 @@ def wait_for_copies(torch):
     torch.Tensor.to = to
 
 def mask_box(mask):
-    import cv2, numpy as np
-    h, w = mask.shape
-    n, _, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8))
-    if n < 2: return None
-    x, y, bw, bh, area = map(int, max(stats[1:], key=lambda s: s[4]))
-    if area < 4 or area < .65*int(mask.sum()): return None
-    return [round(v, 5) for v in (x/w, y/h, (x+bw)/w, (y+bh)/h)]
+    """The box around the biggest connected patch, or None when the mask is tiny or scattered.
+    Written out here because the OpenCV package brings GPL video libraries with it."""
+    import numpy as np
+    m = np.asarray(mask).astype(bool); h, w = m.shape
+    edge = np.diff(np.pad(m, ((0, 0), (1, 1))).astype(np.int8), axis=1)
+    rows, starts = (v.tolist() for v in np.nonzero(edge == 1)); ends = np.nonzero(edge == -1)[1].tolist()
+    parent = list(range(len(rows)))  # one entry per horizontal run of pixels
+    def root(i):
+        while parent[i] != i: parent[i] = parent[parent[i]]; i = parent[i]
+        return i
+    above = 0
+    for i, y in enumerate(rows):  # join runs that touch in neighbouring rows, corners included
+        while rows[above] < y-1 or (rows[above] == y-1 and ends[above] < starts[i]): above += 1
+        k = above
+        while rows[k] == y-1 and starts[k] <= ends[i]:
+            a, b = root(i), root(k); parent[max(a, b)] = min(a, b); k += 1
+    patches = {}
+    for i, (y, x0, x1) in enumerate(zip(rows, starts, ends)):
+        p = patches.setdefault(root(i), [0, w, h, 0, 0])
+        p[:] = p[0]+x1-x0, min(p[1], x0), min(p[2], y), max(p[3], x1), max(p[4], y+1)
+    if not patches: return None
+    area, x0, y0, x1, y1 = max(patches.values(), key=lambda p: p[0])
+    if area < 4 or area < .65*int(m.sum()): return None
+    return [round(v, 5) for v in (x0/w, y0/h, x1/w, y1/h)]
 
 class Gate:
     """FOUND until the player disappears or the box jumps. After that nothing is accepted
@@ -80,16 +97,17 @@ def emit(**row): print(json.dumps(row), flush=True)
 
 def main():
     import hashlib
+    import licence_guard; licence_guard.refuse()
     video, start, sec, box = request(sys.stdin.read())
     home = Path(os.environ["VIGIL2_SAM_DIR"]); weights = home/"sam2.1_hiera_tiny.pt"
     if hashlib.sha256(weights.read_bytes()).hexdigest() != MODEL_SHA: raise ValueError("Unexpected Deep review model file.")
     sys.path.insert(0, str(home/"code")); sys.path.append(str(home/"deps"))
     from unittest.mock import patch
-    import cv2, numpy as np, torch
+    import numpy as np, torch
     from PIL import Image
     import importlib
     device = importlib.import_module("inference-device").resolve_device(os.environ.get("VIGIL2_DEEP_REVIEW_DEVICE", "mps"), torch)
-    wait_for_copies(torch); cv2.setNumThreads(1)
+    wait_for_copies(torch)
     from sam2.build_sam import build_sam2_video_predictor
     from sam2.utils.misc import _load_img_as_tensor
     def lazy(video_path, image_size, **_):

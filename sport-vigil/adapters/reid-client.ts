@@ -2,8 +2,6 @@ import { execFileSync } from "child_process";
 import { existsSync, mkdirSync } from "fs";
 import path from "path";
 import sharp from "sharp";
-import {isStdioWorker,requestStdio} from "./worker-transport";
-import { privateWorkerUrl } from "./local-detector";
 import { sportFrameDir } from "../decode";
 import type { QualityBand } from "../types";
 
@@ -22,33 +20,8 @@ export type ReidResponse =
 
 export type EmbedCropsFn = (imagesB64: string[]) => Promise<ReidResponse>;
 
-function workerUrl() {
-  return privateWorkerUrl().href.replace(/\/$/, "");
-}
-
-/** Sport person ReID on the worker. Never VIGIL /embed. A missing model is UNAVAILABLE, not a weak match. */
-export const embedCropsOnWorker: EmbedCropsFn = async (imagesB64) => {
-  try {
-    let status:number;let response:unknown;
-    if(isStdioWorker()){const reply=await requestStdio("/sport-reid",{images_b64:imagesB64});status=reply.status;response=reply.body;}else{
-    const token = process.env.VIGIL_WORKER_TOKEN?.trim();
-    const res = await fetch(`${workerUrl()}/sport-reid`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(token ? { "x-vigil-worker-token": token } : {}) },
-      body: JSON.stringify({ images_b64: imagesB64 }),
-      signal: AbortSignal.timeout(60_000), redirect:"error",
-    });
-    status=res.status;response=await res.json();}
-    if(status<200||status>=300)return {provider:"UNAVAILABLE",reason:`worker_status_${status}`,items:[]};
-    const data = response as { ok?: boolean; provider?: string; model?: string; reason?: string; items?: ReidItem[] };
-    if (!data.ok || data.provider !== "osnet") {
-      return { provider: "UNAVAILABLE", reason: data.reason ?? "not_osnet", items: [] };
-    }
-    return { provider: "osnet", model: data.model ?? "osnet", items: data.items ?? [] };
-  } catch (error) {
-    return { provider: "UNAVAILABLE", reason: error instanceof Error ? error.message : "worker_unreachable", items: [] };
-  }
-};
+/** VIGIL2 ships no body-matching model: the only one tried had research-only weights and was removed. A caller gets "not available", never a weak match. */
+export const embedCrops: EmbedCropsFn = async () => ({ provider: "UNAVAILABLE", reason: "no_matching_model", items: [] });
 
 /** Full-resolution frame on disk. Cached by time so many crops of one frame decode once. */
 export function frameFile(storagePath: string, tSec: number): string | undefined {

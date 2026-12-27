@@ -1,5 +1,6 @@
-import importlib.util, json, tempfile, unittest
+import importlib.util, json, sys, tempfile, unittest
 from pathlib import Path
+import numpy as np
 def load(name):
     spec = importlib.util.spec_from_file_location(name.replace("-", "_"), Path(__file__).with_name(name+".py")); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 deep, setup = load("deep-review"), load("setup-deep-review")
@@ -50,4 +51,23 @@ class Setup(unittest.TestCase):
             self.assertTrue(setup.enable(c, Path("/m"), "mps")); once = c.read_text()
             self.assertFalse(setup.enable(c, Path("/other"), "cpu")); self.assertEqual(c.read_text(), once)
             self.assertTrue(once.startswith("export A=1\nexport VIGIL2_DEEP_REVIEW=enabled\n")); self.assertEqual(c.stat().st_mode & 0o777, 0o600)
+class MaskBox(unittest.TestCase):
+    def mask(self, *rows): return np.array([[c == "#" for c in r] for r in rows])
+    def test_the_biggest_patch_wins(self):
+        self.assertEqual(deep.mask_box(self.mask("#.........", "...####...", "...####...", "..........")), [.3, .25, .7, .75])
+    def test_corners_and_forks_count_as_touching(self):
+        self.assertEqual(deep.mask_box(self.mask("#...#", ".#.#.", "..#..")), [0, 0, 1, 1])
+    def test_empty_tiny_or_scattered_masks_give_no_box(self):
+        for m in (self.mask("....", "...."), self.mask("##..", "...."), self.mask("##...##", "##...##")): self.assertIsNone(deep.mask_box(m))
+
+class LicenceGuard(unittest.TestCase):
+    def test_refuses_an_environment_that_offers_the_old_detector(self):
+        guard = load("licence_guard")
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "ultralytics").mkdir(); Path(folder, "ultralytics", "__init__.py").touch()
+            sys.path.insert(0, folder); importlib.invalidate_caches()
+            try:
+                with self.assertRaisesRegex(SystemExit, "ultralytics"): guard.refuse()
+            finally: sys.path.remove(folder)
+
 if __name__ == "__main__": unittest.main()

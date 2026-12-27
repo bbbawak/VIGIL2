@@ -5,9 +5,8 @@ import { familyIds, retentionDays } from "./accounts";
 import { inFamily, OWNER } from "./family";
 import { expireMatches } from "./privacy";
 import { queuedDeepReviews, runDeepReview, stopDeepReviewProcesses } from "./deep-review";
-import { detectLocalSportFrame, privateWorkerUrl } from "./adapters/local-detector";
-import {closeWorkerTransport,isStdioWorker} from "./adapters/worker-transport";
-if(!isStdioWorker())privateWorkerUrl();
+import { detectLocalSportFrame } from "./adapters/local-detector";
+import {closeWorkerTransport} from "./adapters/worker-transport";
 const detect=detectLocalSportFrame;
 let stopped=false;const stop=()=>{stopped=true;stopDeepReviewProcesses();};process.on("SIGTERM",stop);process.on("SIGINT",stop);
 async function main(){

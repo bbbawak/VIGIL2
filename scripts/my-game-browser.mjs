@@ -14,14 +14,14 @@ if(!process.argv.includes("--local-authorized-clip")||!clip||!shots)throw Error(
 if(!process.env.SPORT_VIGIL_PYTHON)throw Error("Set SPORT_VIGIL_PYTHON.");
 const t=Number(second),box=[x1,y1,x2,y2].map(Number);
 const root=mkdtempSync(path.join(tmpdir(),"vigil2-my-game-")),token=randomBytes(32).toString("hex");
-const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,VIGIL_WORKER_TOKEN:randomBytes(32).toString("hex"),SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),YOLO_CONFIG_DIR:path.join(root,"config"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_DEEP_REVIEW:"enabled",VIGIL2_SAM_DIR:process.env.VIGIL2_SAM_DIR??path.resolve("data/models/sam2"),VIGIL2_DEEP_REVIEW_DEVICE:process.env.VIGIL2_DEEP_REVIEW_DEVICE??"mps"};
+const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_DEEP_REVIEW:"enabled",VIGIL2_SAM_DIR:process.env.VIGIL2_SAM_DIR??path.resolve("data/models/sam2"),VIGIL2_DEEP_REVIEW_DEVICE:process.env.VIGIL2_DEEP_REVIEW_DEVICE??"mps"};
 delete env.SPORT_VIGIL_PUBLIC_ORIGIN; // match start-local.sh
 const port=await new Promise((ok,no)=>{const s=net.createServer();s.on("error",no);s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>ok(p))})});
 const base="http://127.0.0.1:"+port;
 let server,worker,browser,page,step="starting";
 const limit=setTimeout(()=>{console.error("Error: timed out while "+step);for(const p of [worker,server])p?.kill("SIGKILL");process.exit(1);},9*60_000);limit.unref();
 try{
- mkdirSync(env.YOLO_CONFIG_DIR,{recursive:true,mode:0o700});mkdirSync(shots,{recursive:true});
+ mkdirSync(shots,{recursive:true});
  server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port",String(port)],{env,stdio:"ignore"});
  for(let i=0;;i++){try{if((await fetch(base+"/login")).ok)break}catch{}if(i>80)throw Error("Next did not start");await new Promise(r=>setTimeout(r,250));}
  worker=spawn(process.execPath,["--import","tsx","sport-vigil/analysis-worker.ts"],{env,stdio:"ignore"});

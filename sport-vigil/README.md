@@ -2,11 +2,11 @@
 
 Soccer performance intelligence as a **separate domain** beside VIGIL.
 
-VIGIL stays a property-security evidence system. Sport Vigil owns teams, rosters, matches, ball/player perception contracts, an event ledger, and coaching artifacts. It reuses video storage, YOLO, Marengo (including Entity Search), Gemini, OpenAI, and ReID **as signals** — never as oracles.
+VIGIL stays a property-security evidence system. Sport Vigil owns teams, rosters, matches, ball/player perception contracts, an event ledger, and coaching artifacts. It reuses video storage, Marengo (including Entity Search), Gemini, OpenAI, and ReID **as signals** — never as oracles.
 
 ## Status
 
-`SPORT_VIGIL_STATUS=PARTIAL`. Phases 1–2 are in: roster/match store, `/sport` coach UI, upload/playback, YOLO sampling hook, ledger-only stats.
+`SPORT_VIGIL_STATUS=PARTIAL`. Phases 1–2 are in: roster/match store, `/sport` coach UI, upload/playback, detector sampling hook, ledger-only stats.
 
 Pitch homography, ball-gap handling, multi-frame kit assignment, and IoU track association now exist as fail-closed engines with unit tests. Selected-player tracking and ball detection have since been scored on short licensed adult clips: a development clip improved with dense review, but the independent holdout matched only 1 of 14 labeled target frames and 2 of 11 ball frames at 640px (detailed records are kept outside this public repo). Nothing is validated on a full match. ReID, jersey OCR, and automatic pass/shot detection on footage are **not** done. A synthetic green-pitch clip is for playback testing only.
 

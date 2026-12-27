@@ -10,7 +10,7 @@ import {spawn} from "node:child_process";
 import {chromium} from "@playwright/test";
 const shots=process.argv[2],root=mkdtempSync(path.join(tmpdir(),"vigil2-families-browser-")),token=randomBytes(32).toString("hex");
 if(shots)mkdirSync(shots,{recursive:true});
-const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,VIGIL_WORKER_TOKEN:randomBytes(32).toString("hex"),SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled"};
+const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled"};
 delete env.SPORT_VIGIL_PUBLIC_ORIGIN;
 const port=await new Promise((ok,no)=>{const s=net.createServer();s.on("error",no);s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>ok(p))})}),base="http://127.0.0.1:"+port;
 let server,browser,page,step="starting";

@@ -1,7 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {boxIou} from "./tracks";
 import {sportClassOf,type RawSportBox} from "./perception";
-import {isStdioWorker} from "./adapters/worker-transport";
 import {detectLocalSportFrame} from "./adapters/local-detector";
 import {getSportState} from "./store";
 import type {DetectBoxesFn} from "./process";
@@ -17,7 +16,6 @@ export async function runPreview(input:{matchId:string;imageB64:string;previousP
   const now=Date.now();prune(now);
   const state=getSportState();if(!state.matches.some(m=>m.id===input.matchId))throw Error("Unknown match.");
   if(typeof input.imageB64!=="string"||input.imageB64.length>1_400_000||!/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(input.imageB64))throw Error("Preview needs a small JPEG or PNG frame.");
-  if(detect===detectLocalSportFrame&&!isStdioWorker())throw Error("Private preview requires local model transport; no frame was sent.");
   if(busy)throw Error("Preview inference busy. Wait for the current frame.");busy=true;
   let detection:Awaited<ReturnType<DetectBoxesFn>>;try{detection=await detect({atSecond:0,imageB64:input.imageB64});}finally{busy=false;}
   if(!Array.isArray(detection))throw Error("Private preview inference unavailable; no boxes were created.");

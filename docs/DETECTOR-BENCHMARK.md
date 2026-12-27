@@ -50,7 +50,7 @@ Speed was 1.0 s per picture on low battery; it has not been measured on mains po
 | --- | --- | --- |
 | D-FINE code and weights | Apache-2.0 | Yes. The weights learned from COCO and Objects365; get legal advice on training-data terms. |
 | RF-DETR nano to large | Apache-2.0 | Yes. XL and 2XL are not Apache. |
-| Ultralytics YOLO | AGPL-3.0 | Only by sharing the source or buying a licence. |
+| Ultralytics YOLO | AGPL-3.0 | Only by sharing the source or buying a licence. Removed from VIGIL2 on December 27, 2026; its figures here are kept as history. |
 | SAM 2.1 | Apache-2.0 | Yes |
 | OSNet weights trained on MSMT17 | Data set for research use | **Unresolved.** Replace or get permission before a commercial release. |
 | box2boxcam ball pictures | CC BY 4.0, Thibault Gillard | Yes, with credit |

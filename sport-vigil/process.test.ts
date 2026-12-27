@@ -25,7 +25,7 @@ describe("Sport Vigil process", () => {
     const seeded = seedAcademyRoster();
     const match = createMatch({ organizationId: seeded.organization.id, name: "proc" });
     const video = attachVideoSource({ matchId: match.id, label: "missing", storagePath: "/tmp/does-not-exist-sport.mp4" });
-    const result = await processMatchVideo(match.id, video.id, async () => ({ unavailable: "YOLO worker unavailable" }));
+    const result = await processMatchVideo(match.id, video.id, async () => ({ unavailable: "Detector unavailable" }));
     assert.equal(result.playerDetections, 0);
     assert.equal(result.ballDetections, 0);
     assert.match(result.notes.join(" "), /No frame|unavailable|file/i);

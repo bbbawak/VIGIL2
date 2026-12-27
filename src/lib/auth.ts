@@ -1,10 +1,9 @@
 import { createHmac, timingSafeEqual, randomBytes } from "crypto";
 import { accountById } from "@sport-vigil/accounts";
 import { inFamily, OWNER } from "@sport-vigil/family";
-import { isProductionRuntime, operatorToken, workerToken } from "./runtime";
+import { isProductionRuntime, operatorToken } from "./runtime";
 
 export const SESSION_COOKIE = "vigil_op";
-export const WORKER_HEADER = "x-vigil-worker-token";
 
 export function tokensEqual(left: string, right: string) {
   const a = Buffer.from(left);
@@ -55,17 +54,6 @@ export function forAccount<A extends unknown[]>(handler:(request:Request,...rest
 export function isValidOperatorSecret(secret?: string | null) {
   const expected = operatorToken();
   return Boolean(expected && secret && tokensEqual(secret, expected));
-}
-
-export function isValidWorkerSecret(secret?: string | null) {
-  const expected = workerToken();
-  if (!expected) return !isProductionRuntime();
-  return Boolean(secret && tokensEqual(secret, expected));
-}
-
-export function workerHeaders(): Record<string, string> {
-  const token = workerToken();
-  return token ? { [WORKER_HEADER]: token } : {};
 }
 
 /** Secure cookies only on HTTPS. `next start` sets NODE_ENV=production even on local HTTP. */

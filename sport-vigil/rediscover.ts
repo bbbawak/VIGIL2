@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { cropBox, embedCropsOnWorker, frameFile, type EmbedCropsFn } from "./adapters/reid-client";
+import { cropBox, embedCrops, frameFile, type EmbedCropsFn } from "./adapters/reid-client";
 import { calibrationSupportsMeters } from "./field";
 import { cosineSimilarity, reidAppearanceSignal } from "./reid";
 import { getSportState, mutateSport } from "./store";
@@ -130,7 +130,7 @@ export async function rediscoverTarget(
   lockId: string,
   deps: { embed?: EmbedCropsFn; crop?: CropFn } = {},
 ): Promise<RediscoverResult> {
-  const embed = deps.embed ?? embedCropsOnWorker;
+  const embed = deps.embed ?? embedCrops;
   const crop = deps.crop ?? defaultCrop;
   const notes: string[] = [];
   const state = getSportState();

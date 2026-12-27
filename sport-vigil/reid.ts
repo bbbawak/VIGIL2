@@ -24,7 +24,7 @@ export function cosineSimilarity(left: number[], right: number[]): number | unde
 
 export function reidAppearanceSignal(
   score: number | undefined,
-  provider: "osnet" | "yolo_embed" | "UNAVAILABLE" = "osnet",
+  provider: "osnet" | "detector_features" | "UNAVAILABLE" = "osnet",
   cropQuality: QualityBand = "usable",
 ): {
   state: EvidenceState;
@@ -35,7 +35,7 @@ export function reidAppearanceSignal(
     return {
       state: "NOT_COMPARABLE",
       quality: "unusable",
-      note: "This embedding is not a player ReID model. On the Utrecht frame, YOLO embed cosine between two different people was 0.89.",
+      note: "This embedding is not a player ReID model. On the Utrecht frame, detector-feature cosine between two different people was 0.89.",
     };
   }
   if (score === undefined || !Number.isFinite(score)) {

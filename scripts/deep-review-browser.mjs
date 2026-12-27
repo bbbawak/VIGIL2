@@ -13,14 +13,13 @@ const [clip,second,x1,y1,x2,y2,shot]=process.argv.slice(2);
 if(!process.argv.includes("--local-authorized-clip")||!clip||!shot)throw Error("Provide an authorized local clip, a second, a box and a screenshot path.");
 const t=Number(second),box=[x1,y1,x2,y2].map(Number);
 const root=mkdtempSync(path.join(tmpdir(),"vigil2-deep-browser-")),token=randomBytes(32).toString("hex");
-const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,VIGIL_WORKER_TOKEN:randomBytes(32).toString("hex"),SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),YOLO_CONFIG_DIR:path.join(root,"config"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_DEEP_REVIEW:"enabled",VIGIL2_SAM_DIR:process.env.VIGIL2_SAM_DIR??path.resolve("data/models/sam2"),VIGIL2_DEEP_REVIEW_DEVICE:process.env.VIGIL2_DEEP_REVIEW_DEVICE??"mps"};
+const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_DEEP_REVIEW:"enabled",VIGIL2_SAM_DIR:process.env.VIGIL2_SAM_DIR??path.resolve("data/models/sam2"),VIGIL2_DEEP_REVIEW_DEVICE:process.env.VIGIL2_DEEP_REVIEW_DEVICE??"mps"};
 const port=await new Promise((ok,no)=>{const s=net.createServer();s.on("error",no);s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>ok(p))})});
 const base="http://127.0.0.1:"+port;delete env.SPORT_VIGIL_PUBLIC_ORIGIN; // match start-local.sh
 let server,worker,browser,step="starting";
 // Never hang silently: say where it stopped.
 const limit=setTimeout(()=>{console.error("Error: timed out while "+step);for(const p of [worker,server])p?.kill("SIGKILL");process.exit(1);},5*60_000);limit.unref();
 try{
- mkdirSync(env.YOLO_CONFIG_DIR,{recursive:true,mode:0o700});
  server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port",String(port)],{env,stdio:"ignore"});
  for(let i=0;;i++){try{if((await fetch(base+"/login")).ok)break}catch{}if(i>80)throw Error("Next did not start");await new Promise(r=>setTimeout(r,250));}
  assert.equal((await fetch(base+"/api/sport/deep-review?matchId=a&videoSourceId=b")).status,401);

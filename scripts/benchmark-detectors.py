@@ -13,13 +13,11 @@ from PIL import Image
 
 BENCH = Path(os.environ.get("VIGIL2_BENCH_DIR", Path(__file__).resolve().parent.parent / "data" / "bench"))
 OUT = BENCH / "detections"
-os.environ.update(HF_HOME=str(BENCH / "hf"), HF_HUB_OFFLINE="1", YOLO_AUTOINSTALL="false", HF_HUB_DISABLE_TELEMETRY="1")
+os.environ.update(HF_HOME=str(BENCH / "hf"), HF_HUB_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1")
 DFS, DFM = "ustc-community/dfine-small-obj2coco", "ustc-community/dfine-medium-obj2coco"
 RFS, RFM = "Roboflow/rf-detr-small", "Roboflow/rf-detr-medium"
 # name: (kind, weights, (height, width) of the network input or None for the model's own, tile grid as columns x rows)
 CANDIDATES = {
-    "yolo11n-640 (current)": ("yolo", os.environ.get("VIGIL_DETECTOR_WEIGHTS", ""), 640, None),
-    "yolo11n-1280": ("yolo", os.environ.get("VIGIL_DETECTOR_WEIGHTS", ""), 1280, None),
     "dfine-s-640": ("detr", DFS, (640, 640), None),
     "dfine-s-1280": ("detr", DFS, (736, 1280), None),
     "dfine-m-640": ("detr", DFM, (640, 640), None),
@@ -74,14 +72,6 @@ def make(name):
             players, balls = app(image, FLOOR, FLOOR); rows = [(*r, 0) for r in players] + [(*r, 1) for r in balls]
             return np.array([r[0] for r in rows]).reshape(-1, 4), np.array([r[1] for r in rows]), np.array([r[2] for r in rows])
         return both
-    if kind == "yolo":
-        from ultralytics import YOLO
-        model = YOLO(weights)
-
-        def yolo(image):
-            r = model.predict(image, imgsz=size, conf=FLOOR, max_det=300, device="mps", verbose=False, classes=[0, 32])[0].boxes
-            return r.xyxy.cpu().numpy(), r.conf.cpu().numpy(), (r.cls.cpu().numpy() == 32).astype(int)
-        return yolo
     from transformers import AutoImageProcessor, AutoModelForObjectDetection
     from torchvision.ops import batched_nms
     processor = AutoImageProcessor.from_pretrained(weights)

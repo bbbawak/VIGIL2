@@ -2,7 +2,6 @@
  * Allowlisted VIGIL reuse surface for Sport Vigil.
  * Import providers from here — not FIND pipeline internals.
  *
- * Player/ball detect: src/lib/providers/detection-provider.ts (YoloDetectionProvider)
  * Marengo + Entity Search: src/lib/providers/twelvelabs-marengo30-provider.ts
  * ReID cosine (not identity): src/lib/find/reid-provider.ts
  * Uploads on disk: src/lib/videos/library.ts
@@ -15,7 +14,6 @@ export const SPORT_ENTITY_COLLECTION = "sport-vigil-player-entities";
 
 export const REUSED_VIGIL = [
   "video upload disk listing",
-  "YOLO detection worker",
   "Twelve Labs Marengo search + Entity Search",
   "Gemini targeted clip review (future adapter)",
   "OpenAI via security gateway (future tools)",

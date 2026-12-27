@@ -1,5 +1,5 @@
 export const SPORT_MODEL_AUTHORITY = {
-  yolo: "player/referee boxes. Class is not team or player identity. Ball may be insufficient.",
+  detector: "player/referee boxes. Class is not team or player identity. Ball may be insufficient.",
   tracker: "temporal continuity of a body. TRACK != PLAYER.",
   jersey_ocr: "identity evidence after multi-frame quality voting. Not automatic identity.",
   kit: "TEAM_A / TEAM_B / REFEREE hypothesis. Multi-frame only.",

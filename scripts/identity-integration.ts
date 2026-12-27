@@ -9,7 +9,6 @@ import {detectLocalSportFrame} from "../sport-vigil/adapters/local-detector";
 import {closeWorkerTransport} from "../sport-vigil/adapters/worker-transport";
 import {getSportState} from "../sport-vigil/store";
 import {asOwner} from "./signed-routes";
-process.env.VIGIL2_RESEARCH_REID="enabled"; // tests the research-only matching model, which the app leaves off
 const workspace=asOwner(raw_workspace),action=asOwner(raw_action),upload=asOwner(raw_upload);
 const act=(body:unknown)=>action(new Request("http://localhost/api/sport",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}));
 async function main(){
@@ -29,10 +28,10 @@ async function main(){
   assert.equal((await act({...lock,trackId:"wrong-track"})).status,400);
   const locked=await act(lock);assert.equal(locked.status,200);assert.equal((await act({...lock,playerId:second.id})).status,400);
   const target=getSportState().targetLocks[0];assert.ok(target.appearances[0].anchor);
-  const before=Date.now();const rediscover=await act({action:"rediscover",lockId:target.id});assert.equal(rediscover.status,200);const result=(await rediscover.json()).result;assert.equal(result.provider,"osnet");assert.equal(result.locked,0);
-  const final=getSportState();assert.ok(final.reidEmbeddings.length>0);assert.ok(final.targetLocks[0].appearances.filter(a=>a.state==="LOCKED").every(a=>a.anchor||a.coachDecision==="CONFIRMED"));
+  const rediscover=await act({action:"rediscover",lockId:target.id});assert.equal(rediscover.status,200);const result=(await rediscover.json()).result;assert.equal(result.provider,"UNAVAILABLE");assert.equal(result.locked,0);
+  const final=getSportState();assert.equal(final.reidEmbeddings.length,0);assert.ok(final.targetLocks[0].appearances.filter(a=>a.state==="LOCKED").every(a=>a.anchor||a.coachDecision==="CONFIRMED"));
   const snapshot=await(await workspace()).json();assert.equal(snapshot.state.reidEmbeddings.length,0);
-  console.log(JSON.stringify({status:"PASS",samples:job.sampled,model:"OSNet",elapsedRediscoverySec:Math.round((Date.now()-before)/100)/10,appearanceEmbeddings:final.reidEmbeddings.length,recoveryWindows:result.windows,automaticLocks:result.locked,provisionalMatches:result.provisional,finalState:result.state,reviewOnlyHints:final.targetLocks[0].reviewHints?.length??0,checks:["human tap anchor","wrong video rejected","wrong track rejected","duplicate player ownership rejected","real OSNet rediscovery performed","no appearance-only automatic identity lock","embeddings omitted from snapshot"],limitations:"Pseudonymous test roster and historical adult match footage; no claim of ground-truth identity or automatic child identification."},null,2));
+  console.log(JSON.stringify({status:"PASS",samples:job.sampled,automaticLocks:result.locked,provisionalMatches:result.provisional,finalState:result.state,reviewOnlyHints:final.targetLocks[0].reviewHints?.length??0,checks:["human tap anchor","wrong video rejected","wrong track rejected","duplicate player ownership rejected","no matching model runs","no appearance-only automatic identity lock","no body embeddings stored"],limitations:"Pseudonymous test roster and historical adult match footage; no claim of ground-truth identity or automatic child identification."},null,2));
  }finally{closeWorkerTransport();rmSync(dir,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

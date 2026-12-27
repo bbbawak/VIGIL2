@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import sharp from "sharp";
-import { embedCropsOnWorker, type EmbedCropsFn } from "./adapters/reid-client";
+import { embedCrops, type EmbedCropsFn } from "./adapters/reid-client";
 import { addPlayerReferencePhoto } from "./roster";
 import { getSportState, mutateSport } from "./store";
 import type { PlayerReferencePhoto, ReidEmbedding } from "./types";
@@ -38,7 +38,7 @@ export async function savePlayerPhoto(input: {
 }
 
 /** Store photo embeddings only from the person ReID model. Anything else is not kept. */
-export async function embedPassport(playerId: string, embed: EmbedCropsFn = embedCropsOnWorker) {
+export async function embedPassport(playerId: string, embed: EmbedCropsFn = embedCrops) {
   const state = getSportState();
   const have = new Set(
     (state.reidEmbeddings ?? []).flatMap((row) => (row.ref.kind === "photo" ? [row.ref.photoId] : [])),

@@ -8,12 +8,11 @@ import {spawn,execFileSync} from "node:child_process";
 import {chromium} from "@playwright/test";
 const root=mkdtempSync(path.join(tmpdir(),"vigil2-browser-"));
 const token=randomBytes(32).toString("hex");
-const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,VIGIL_WORKER_TOKEN:randomBytes(32).toString("hex"),SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),YOLO_CONFIG_DIR:path.join(root,"config"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_INFERENCE_DEVICE:"cpu"};
+const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_INFERENCE_DEVICE:"cpu"};
 const port=await new Promise((resolve,reject)=>{const s=net.createServer();s.on("error",reject);s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p))})});
 const base="http://127.0.0.1:"+port;delete env.SPORT_VIGIL_PUBLIC_ORIGIN; // match start-local.sh
 let server,worker,browser;
 try {
- mkdirSync(env.YOLO_CONFIG_DIR,{recursive:true,mode:0o700});
  const fixture=path.join(root,"recording.mp4");
  execFileSync("ffmpeg",["-y","-v","error","-f","lavfi","-i","color=c=green:s=320x180:r=10","-t","4","-an","-c:v","libx264","-pix_fmt","yuv420p",fixture],{timeout:30000});
  server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port",String(port)],{env,stdio:"ignore"});

@@ -1,7 +1,7 @@
 # Is VIGIL2 ready to launch?
 
 **No, not to the public. It is ready for a private pilot on one computer, with adults who know its limits.**
-Status on December 26, 2026, branch `production-readiness`.
+Status on December 27, 2026, branch `production-readiness`.
 
 ## Release gates
 
@@ -29,7 +29,7 @@ Status on December 26, 2026, branch `production-readiness`.
 2. Legal review of consent, retention and children's privacy before any family outside the pilot joins.
 3. A real iPhone and Android phone for one recording and upload each.
 4. A decision on where to host, and the monthly budget.
-5. A decision to delete the old YOLO fallback (below).
+5. A lawyer's review of the code, model weights, training data, dependencies and distribution plan. Removing the old detector does not settle these.
 
 ## Privacy and security as built
 
@@ -43,16 +43,26 @@ Status on December 26, 2026, branch `production-readiness`.
 
 ## Licences
 
-| Part | Licence | Used when the new detector is on | Before a commercial launch |
+| Part | Licence | Used | Before a commercial launch |
 | --- | --- | --- | --- |
 | D-FINE | Apache-2.0 | Yes | Fine. Get advice on training-data terms. |
 | SAM 2.1 | Apache-2.0 | Yes | Fine |
 | Ball training pictures (box2boxcam, Thibault Gillard) | CC BY 4.0 | Yes | Fine, with credit |
-| Ultralytics YOLO | AGPL-3.0 | No. The fallback code is still in the repository. | Remove it or buy a licence. |
-| OSNet weights (MSMT17) | Research data | No, off unless `VIGIL2_RESEARCH_REID=enabled` | Do not ship. |
-| FFmpeg | LGPL or GPL, depending on the build | Yes, as a separate program | Check the build you distribute. |
+| Ultralytics YOLO | AGPL-3.0 | No. Removed from this branch on December 27, 2026. | Still in Git history and on `main`. Ask the lawyer about both. |
+| OSNet weights (MSMT17) | Research data | No. Removed with it. | Do not ship. |
+| FFmpeg | GPL in the tested build | Yes, as a separate program | Choose the build you distribute with the lawyer. |
+| Python packages (43) and the 9 beside SAM 2.1 | MIT, BSD, Apache-2.0 and similar; `tqdm` partly MPL-2.0 | Yes | Keep the notices. |
+| npm packages | MIT, Apache-2.0, BSD, ISC and similar; the image library `libvips` is LGPL-3.0 | Yes | Keep the notices and leave `libvips` replaceable. |
 
-This is an engineering summary, not legal advice.
+This is an engineering summary, not legal advice. `npm run audit:licences` repeats the package check. It reads what packages declare and looks for known GPL video libraries inside them. That second check matters: OpenCV declares Apache-2.0, but its Mac download contains a GPL build of FFmpeg, so the app no longer uses it. A few offline research and benchmark scripts still do; do not ship those.
+
+### How the old detector stays out
+
+- The app can start only `scripts/detector-bridge.py`, and it accepts answers only from D-FINE. A missing setting is an error.
+- It cannot call a detector over the network any more.
+- The detector and player-following programs refuse to start if `ultralytics` or `torchreid` is installed where they could load it.
+- The Python environment is separate and borrows no packages from other projects.
+- A unit test fails if the old files, a model file, or code that loads or installs either package comes back, for example through a merge.
 
 ## Moving it online
 

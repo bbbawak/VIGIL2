@@ -6,7 +6,7 @@ Sport Vigil is a **separate sports domain**. It shares VIGIL video/decode/provid
 
 | Signal | May become |
 | --- | --- |
-| YOLO / CV box | `DETECTION` |
+| Detector box | `DETECTION` |
 | ByteTrack / tracker id | `TRACK` |
 | Jersey OCR vote | identity **evidence** |
 | Kit color (multi-frame) | team **hypothesis** |
@@ -36,6 +36,6 @@ A number exists only if the event ledger contains supporting rows. Distance, spe
 
 ## VIGIL reuse (import only through adapters)
 
-Allowed: video upload listing, YOLO worker, Twelve Labs Marengo (including Entity Search), Gemini vision client, OpenAI orchestration, ReID cosine as similarity, decode/seek, security gateway for any new tools.
+Allowed: video upload listing, Twelve Labs Marengo (including Entity Search), Gemini vision client, OpenAI orchestration, ReID cosine as similarity, decode/seek, security gateway for any new tools.
 
 Forbidden: FIND phrase parsers, FIND result promotion, TRACE-as-route, Person IDs, writing `data/vigil.json`, weakening `VIGIL_FIND_STATUS` / `VIGIL_RELEASE_STATUS`.

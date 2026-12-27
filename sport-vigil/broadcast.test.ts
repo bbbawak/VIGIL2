@@ -48,7 +48,7 @@ describe("ReID appearance", () => {
     const same = cosineSimilarity([1, 0, 0], [1, 0, 0]);
     assert.equal(reidAppearanceSignal(same, "osnet").state, "AGREES");
     assert.match(reidAppearanceSignal(same, "osnet").note, /not player identity/i);
-    assert.equal(reidAppearanceSignal(0.89, "yolo_embed").state, "NOT_COMPARABLE");
+    assert.equal(reidAppearanceSignal(0.89, "detector_features").state, "NOT_COMPARABLE");
     assert.equal(reidAppearanceSignal(0.1, "osnet").state, "NOT_COMPARABLE");
     assert.equal(reidAppearanceSignal(undefined, "osnet").state, "NOT_COMPARABLE");
   });

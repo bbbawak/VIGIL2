@@ -100,8 +100,8 @@ describe("rediscovery after LOST", () => {
     assert.deepEqual(after.memoryDetectionIds, [lock.memoryDetectionIds[0]]);
   });
 
-  it("YOLO embed is still refused as ReID", () => {
-    assert.equal(reidAppearanceSignal(0.99, "yolo_embed").state, "NOT_COMPARABLE");
+  it("detector features are still refused as ReID", () => {
+    assert.equal(reidAppearanceSignal(0.99, "detector_features").state, "NOT_COMPARABLE");
   });
 
   it("a small-crop match is only poor evidence", () => {

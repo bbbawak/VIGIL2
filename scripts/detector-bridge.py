@@ -1,6 +1,6 @@
 """Find players and the ball in one video frame with D-FINE (Apache-2.0). Private stdin/stdout process, no network.
 
-Speaks the same line protocol as cv-bridge.py, so the app can use either. It loads nothing from Ultralytics.
+One JSON request per line in, one JSON answer per line out. The app has no other detector.
 VIGIL2_DETECTOR_DIR holds players/ and, when installed, ball/.
 """
 import base64, io, json, os, sys
@@ -79,32 +79,24 @@ def answer(detector, body):
     row = lambda name, box, score: {"className": name, "confidence": round(score, 3), "bbox": [round(box[0] / w, 5), round(box[1] / h, 5), round(box[2] / w, 5), round(box[3] / h, 5)]}
     most = max(1, min(int(body.get("max_det", 50)), 100))
     found = [row("sports ball", *b) for b in balls[:5]] + [row("person", *p) for p in players[:most]]
-    return {"detections": [d for d in found if d["bbox"][0] < d["bbox"][2] and d["bbox"][1] < d["bbox"][3]], "inference_ok": True, "experiment_invalid": False, "effective_imgsz": body.get("imgsz", 640), "detector": "dfine-s", "looks": len(detector.views(image))}
+    return {"detections": [d for d in found if d["bbox"][0] < d["bbox"][2] and d["bbox"][1] < d["bbox"][3]], "inference_ok": True, "detector": "dfine-s", "looks": len(detector.views(image))}
 
 
 def main():
     wire = sys.stdout; sys.stdout = sys.stderr  # library messages must not mix with answers
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
     import importlib.util
+    import licence_guard; licence_guard.refuse()
     import torch
     spec = importlib.util.spec_from_file_location("vigil2_device", Path(__file__).with_name("inference-device.py")); chosen = importlib.util.module_from_spec(spec); spec.loader.exec_module(chosen)
     detector = Detector(Path(os.environ["VIGIL2_DETECTOR_DIR"]).resolve(strict=True), chosen.resolve_device(os.environ.get("VIGIL2_DETECTOR_DEVICE") or os.environ.get("VIGIL2_INFERENCE_DEVICE", "cpu"), torch))
-    reid = None
     while line := sys.stdin.buffer.readline(MAX_LINE + 1):
         if len(line) > MAX_LINE or not line.endswith(b"\n"): raise RuntimeError("Request too large or cut short")
         try:
             message = json.loads(line); body = message["body"]
             if not isinstance(body, dict) or "video_path" in body: raise ValueError("Only pictures in the message are accepted")
-            if message["endpoint"] == "/detect": reply = {"status": 200, "body": answer(detector, body)}
-            elif message["endpoint"] == "/sport-reid":
-                if len(body.get("images_b64", [])) > 64: raise ValueError("Too many crops")
-                # These weights came from pictures shared for research only, so the app runs without them.
-                if os.environ.get("VIGIL2_RESEARCH_REID") != "enabled":
-                    wire.write(json.dumps({"status": 200, "body": {"ok": False, "provider": "UNAVAILABLE", "reason": "off_research_licence", "items": []}}) + "\n"); wire.flush(); continue
-                if reid is None:
-                    sys.path.insert(0, os.environ["SPORT_VIGIL_WORKER_DIR"]); from vigil_worker import sport_reid as reid
-                reply = {"status": 200, "body": reid.sport_reid(reid.SportReidRequest(images_b64=body.get("images_b64", [])))}
-            else: raise ValueError("Unsupported request")
+            if message["endpoint"] != "/detect": raise ValueError("Unsupported request")
+            reply = {"status": 200, "body": answer(detector, body)}
         except Exception:
             reply = {"status": 500, "body": {"error": "Local inference failed"}}
         wire.write(json.dumps(reply, separators=(",", ":"), allow_nan=False) + "\n"); wire.flush()

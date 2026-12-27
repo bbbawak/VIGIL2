@@ -9,12 +9,11 @@ import {chromium} from "@playwright/test";
 const interactive=process.argv.includes("--interactive");
 const root=mkdtempSync(path.join(tmpdir(),"vigil2-browser-"));
 const token=randomBytes(32).toString("hex");
-const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,VIGIL_WORKER_TOKEN:randomBytes(32).toString("hex"),SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),YOLO_CONFIG_DIR:path.join(root,"config"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_INFERENCE_DEVICE:"cpu"};
+const env={...process.env,SPORT_VIGIL_PRIVATE_PILOT:"enabled",VIGIL_OPERATOR_TOKEN:token,SPORT_VIGIL_DATA_FILE:path.join(root,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(root,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(root,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(root,"frames"),SPORT_VIGIL_PUBLIC_RELEASE:"disabled",SPORT_VIGIL_EXTERNAL_ANALYSIS:"disabled",VIGIL2_INFERENCE_DEVICE:"cpu"};
 const port=await new Promise((resolve,reject)=>{const s=net.createServer();s.on("error",reject);s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p))})});
 const base="http://127.0.0.1:"+port;env.SPORT_VIGIL_PUBLIC_ORIGIN=base;
 let server,worker,browser;
 try {
- mkdirSync(env.YOLO_CONFIG_DIR,{recursive:true,mode:0o700});
  const fixture=path.join(root,"recording.mp4");
  // Synthetic 8-frame pitch: visually labeled jersey 7 disappears at samples 3 and 4.
  for(let i=0;i<8;i++){const pix=Buffer.alloc(320*180*3);const fill=(x0,y0,x1,y1,c)=>{for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const j=(y*320+x)*3;pix[j]=c[0];pix[j+1]=c[1];pix[j+2]=c[2];}};fill(0,0,320,180,[22,100,55]);fill(159,0,161,180,[200,220,200]);if(i!==3&&i!==4){fill(32,45,64,117,[20,70,220]);fill(40,53,57,58,[255,255,255]);fill(52,58,57,82,[255,255,255]);}fill(112,45,144,117,[20,70,220]);fill(224,45,256,117,[200,35,45]);fill(163,126,173,135,[250,250,250]);writeFileSync(path.join(root,`frame-${i}.ppm`),Buffer.concat([Buffer.from('P6\n320 180\n255\n'),pix]));}

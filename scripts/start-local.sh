@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
-[[ -f .env.pilot ]] || { echo "Run python3 scripts/setup-local.py /path/to/eagle first."; exit 1; }
+[[ -f .env.pilot ]] || { echo "Run python3 scripts/setup-local.py first."; exit 1; }
 source .env.pilot
 command -v ffmpeg >/dev/null; command -v ffprobe >/dev/null
 # Rebuild when there is no build or the app changed after it, so an old version is never served.

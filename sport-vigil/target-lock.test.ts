@@ -135,10 +135,10 @@ describe("target lock", () => {
     assert.equal(movementSignal({ gapSec: 0.7, distanceM: 5, metersSupported: false, cutBetween: false }), "NOT_COMPARABLE");
     assert.equal(movementSignal({ gapSec: 0.7, distanceM: 5, metersSupported: true, cutBetween: true }), "NOT_COMPARABLE");
     assert.equal(replayFromCuts().kind, "UNKNOWN");
-    const yolo = reidAppearanceSignal(0.89, "yolo_embed");
-    assert.equal(yolo.state, "NOT_COMPARABLE");
-    const fromYolo = recoverTarget([candidate("p17", "t17", { reid: graded(yolo.state, "unusable"), kit: graded("AGREES") })]);
-    assert.equal(fromYolo.state, "LOST");
+    const features = reidAppearanceSignal(0.89, "detector_features");
+    assert.equal(features.state, "NOT_COMPARABLE");
+    const fromDetector = recoverTarget([candidate("p17", "t17", { reid: graded(features.state, "unusable"), kit: graded("AGREES") })]);
+    assert.equal(fromDetector.state, "LOST");
     assert.equal(recoverTarget([]).state, "LOST");
   });
 
