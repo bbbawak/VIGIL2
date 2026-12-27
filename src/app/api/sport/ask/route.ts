@@ -1,3 +1,4 @@
+import { forAccount } from "@/lib/auth";
 import { answerFromLedger } from "@sport-vigil/analyst";
 import { classifyCoachQuestion } from "@sport-vigil/adapters/openai-plan";
 import { reviewSportsClip } from "@sport-vigil/adapters/gemini-review";
@@ -5,7 +6,7 @@ import { sportSnapshot } from "@sport-vigil/workspace";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function post(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     matchId?: string;
     question?: string;
@@ -34,3 +35,5 @@ export async function POST(request: Request) {
     snapshot: sportSnapshot(),
   });
 }
+
+export const POST = forAccount(post);

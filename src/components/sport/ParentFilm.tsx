@@ -12,6 +12,7 @@ import { GameCapture } from "./GameCapture";
 import { smartFrame } from "@sport-vigil/smart-frame";
 import { TapToLock } from "./TapToLock";
 import { DeepReviewOverlay, DeepReviewPanel, useDeepReview } from "./DeepReview";
+import { PlaySuggestions } from "./PlaySuggestions";
 import { QuickLog } from "./QuickLog";
 import type { CoachMeView, PassportView, PlayerGameView, SportSnapshot } from "./types";
 import { uploadResumable } from "./resumable-client";
@@ -238,7 +239,7 @@ export function ParentFilm() {
   ) : null;
   const followPanel = player && video ? (
     <DeepReviewPanel deep={deep} seek={seek} videoRef={videoRef}
-      player={{ playerId: player.id, name, time, saved: follows, onSaved: () => act({ action: "ensure" }) }} />
+      player={{ playerId: player.id, name, time, saved: follows, analyzed: detections.length > 0, durationSec: duration, onSaved: () => act({ action: "ensure" }) }} />
   ) : null;
   const reelUrl = reel?.status === "ready" ? `/api/sport/reel/${reel.id}` : "";
 
@@ -360,6 +361,10 @@ export function ParentFilm() {
                   <DeepReviewOverlay deep={deep} time={time} videoRef={videoRef} saved={follows} name={name} />
                 </div>
                 {quickLog}
+                {follows.length && detections.length ? (
+                  <PlaySuggestions key={`${scopeKey}|${followsKey}|${playsKey}`} matchId={activeMatchId} videoSourceId={video.id} playerId={player.id} name={name}
+                    teamId={matches.find((row) => row.id === activeMatchId)?.teams[0]?.teamId} busy={busy} act={act} seek={seek} />
+                ) : null}
                 {followPanel}
                 {game ? (
                   <>
@@ -448,20 +453,6 @@ export function ParentFilm() {
                         <span className="sport-meta">coach marks</span>
                       </div>
                     </div>
-
-                    {game.nearBall.length ? (
-                      <>
-                        <h3>Check these moments</h3>
-                        <p className="sport-meta">The ball was seen close to {name}. Look, then tap what happened. Nothing here is counted.</p>
-                        <div className="sport-timeline">
-                          {game.nearBall.map((row) => (
-                            <button key={row.startSec} type="button" className="sport-chip" onClick={() => seek(Math.max(0, row.startSec - 1))}>
-                              {clock(row.startSec)}
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    ) : null}
 
                     <h3>Where we saw {name}</h3>
                     {game.stretches.map((row) => (

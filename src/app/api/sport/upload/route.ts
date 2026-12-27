@@ -1,3 +1,5 @@
+import { logAccess } from "@sport-vigil/access-log";
+import { forAccount } from "@/lib/auth";
 import { saveMatchVideo, MAX_SPORT_VIDEO_BYTES } from "@sport-vigil/uploads";
 import { ensureWorkspace, sportSnapshot } from "@sport-vigil/workspace";
 import type { VideoSource } from "@sport-vigil/types";
@@ -5,7 +7,7 @@ import type { VideoSource } from "@sport-vigil/types";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-export async function POST(request: Request) {
+async function post(request: Request) {
   ensureWorkspace();
   const length=Number(request.headers.get("content-length")??0);if(length>MAX_SPORT_VIDEO_BYTES+1024*1024)return Response.json({error:"Upload too large."},{status:413});
   const form = await request.formData().catch(()=>null);
@@ -27,6 +29,9 @@ export async function POST(request: Request) {
     cameraKind: (String(form.get("cameraKind") ?? "UNKNOWN") || "UNKNOWN") as VideoSource["cameraKind"],
     label: String(form.get("label") ?? file.name),
   });
+  logAccess("VIDEO_ADDED", video.id);
   return Response.json({ video:{...video,storagePath:"available"}, snapshot: sportSnapshot() });
   } catch (error) { return Response.json({error:error instanceof Error?error.message:"Video upload failed"},{status:400}); }
 }
+
+export const POST = forAccount(post);

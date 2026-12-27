@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { clock } from "./CoachSignal";
+import { FindAgain } from "./FindAgain";
 import type { DeepBox, DeepReviewView } from "@sport-vigil/deep-review";
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -49,7 +50,7 @@ export function useDeepReview(matchId: string, videoSourceId?: string) {
     } catch (e) { setError(e instanceof Error ? e.message : "That did not work"); return false; }
     finally { setBusy(false); }
   }
-  return { call, enabled, job, error, busy, marking, setMarking, mark, setMark, active, send };
+  return { matchId, videoSourceId, call, enabled, job, error, busy, marking, setMarking, mark, setMark, active, send };
 }
 type Deep = ReturnType<typeof useDeepReview>;
 
@@ -83,7 +84,7 @@ export function DeepReviewOverlay({ deep, time, videoRef, saved = [], name }: { 
   return <div aria-hidden="true" className={`deep-box ${row.state === "FOUND" ? "" : "is-unsure"}`} style={place(row.box)}><span>{row.state === "FOUND" ? "Marked player" : "Not confirmed"}</span></div>;
 }
 
-export type FollowFor = { playerId: string; name: string; time: number; saved: Saved[]; onSaved: () => Promise<unknown> };
+export type FollowFor = { playerId: string; name: string; time: number; saved: Saved[]; analyzed: boolean; durationSec: number; onSaved: () => Promise<unknown> };
 
 export function DeepReviewPanel({ deep, selected, seek, videoRef, player }: { deep: Deep; player?: FollowFor; selected?: { tSec: number; bbox: DeepBox }; seek: (t: number) => void; videoRef: RefObject<HTMLVideoElement | null> }) {
   const { enabled, job, error, busy, marking, setMarking, mark, setMark, active, send } = deep;
@@ -150,6 +151,10 @@ export function DeepReviewPanel({ deep, selected, seek, videoRef, player }: { de
         </>
       )}
       {said ? <p role="status" className="sport-meta">{said}</p> : null}
+      {player && player.saved.length && !active && !marking && (job?.status !== "COMPLETE" || savedJob) ? (
+        <FindAgain key={player.saved.map((row) => row.id + row.endSec).join()} matchId={deep.matchId} videoSourceId={deep.videoSourceId} player={player} busy={busy} seek={seek}
+          onPick={(tSec, box) => void send({ action: "start", startSec: tSec, box })} />
+      ) : null}
       {player?.saved.length ? (
         <div className="sport-list">
           {player.saved.map((row) => (

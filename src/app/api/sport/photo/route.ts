@@ -1,3 +1,5 @@
+import { logAccess } from "@sport-vigil/access-log";
+import { forAccount } from "@/lib/auth";
 import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { MAX_PHOTO_BYTES, photoDir, savePlayerPhoto } from "@sport-vigil/passport";
@@ -7,7 +9,7 @@ import { ensureWorkspace, sportSnapshot } from "@sport-vigil/workspace";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export async function POST(request: Request) {
+async function post(request: Request) {
   ensureWorkspace();
   const form = await request.formData().catch(()=>null);
   if(!form)return Response.json({error:"Invalid photo upload"},{status:400});
@@ -22,6 +24,7 @@ export async function POST(request: Request) {
     for (const file of files) {
       await savePlayerPhoto({ playerId, bytes: Buffer.from(await file.arrayBuffer()), view });
     }
+    logAccess("PHOTO_ADDED", playerId);
     const passport = {stored:0,provider:"UNAVAILABLE",note:"Photos saved privately. Cross-match embeddings are disabled."};
     return Response.json({ passport, snapshot: sportSnapshot() });
   } catch (error) {
@@ -29,11 +32,15 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+async function get(request: Request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
   const photo = getSportState().playerPhotos.find((row) => row.id === id);
   if (!photo || path.dirname(photo.path) !== photoDir() || !existsSync(photo.path)) {
     return new Response("Photo not found", { status: 404 });
   }
+  logAccess("PHOTO_OPENED", id);
   return new Response(readFileSync(photo.path), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" } });
 }
+
+export const POST = forAccount(post);
+export const GET = forAccount(get);

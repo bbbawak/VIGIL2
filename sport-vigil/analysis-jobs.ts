@@ -5,6 +5,7 @@ import { atomicJson, withLocalFileLock } from "./atomic-files";
 import { extractJobFrame, probeVideo, sampleTimes } from "./decode";
 import { mapDetectorFrame, type RawSportBox } from "./perception";
 import { processMatchVideo, type DetectBoxesFn, type ProcessMatchResult } from "./process";
+import { familyPath } from "./family";
 import { getSportState, sportDataFile } from "./store";
 
 export type TrackingMode="conservative"|"motion-review";
@@ -15,7 +16,9 @@ const LEASE_MS=120_000;
 const MAX_FRAMES=28_800; // Four hours at 2Hz, bounded local-pilot workload.
 const MAX_BOXES=150;
 const MAX_TOTAL_BOXES=600_000; // 90 minutes at 2Hz with 50 people in every sample
-function root(){return process.env.SPORT_VIGIL_JOB_DIR?.trim()||path.join(path.dirname(sportDataFile()),"sport-analysis-jobs");}
+function root(){return familyPath("jobs",()=>process.env.SPORT_VIGIL_JOB_DIR?.trim()||path.join(path.dirname(sportDataFile()),"sport-analysis-jobs"));}
+/** Stops and removes any analysis of a recording that is being deleted. */
+export function forgetAnalysis(videoId:string){const file=jobPath(videoId);if(existsSync(path.dirname(file)))withLocalFileLock(file,()=>rmSync(path.dirname(file),{recursive:true,force:true}));}
 function key(video:string){return createHash("sha256").update(video).digest("hex");}
 function jobPath(video:string){return path.join(root(), key(video),"job.json");}
 function checkpointPath(job:Job,index:number){return path.join(root(),key(job.videoSourceId),job.id,`${index}.json`);}

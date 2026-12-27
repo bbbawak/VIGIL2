@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { mkdirSync, writeFileSync, unlinkSync } from "fs";
 import path from "path";
+import { familyPath } from "./family";
 import { attachVideoSource } from "./match";
 import { getSportState } from "./store";
 import { probeVideo } from "./decode";
@@ -9,7 +10,7 @@ import type { VideoSource } from "./types";
 export const MAX_SPORT_VIDEO_BYTES = 180 * 1024 * 1024;
 
 export function sportUploadDir() {
-  return process.env.SPORT_VIGIL_UPLOAD_DIR?.trim() || path.join(process.cwd(), "data", "sport-uploads");
+  return familyPath("uploads", () => process.env.SPORT_VIGIL_UPLOAD_DIR?.trim() || path.join(process.cwd(), "data", "sport-uploads"));
 }
 
 export function saveMatchVideo(input: {

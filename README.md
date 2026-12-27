@@ -3,7 +3,7 @@
 A new, isolated local engineering workspace created on December 24, 2026. The original VIGIL checkout and the previous private pilot are preserved. Reuses the tested standalone soccer architecture, with VIGIL2-specific additions: responsive night-pitch UI, landscape capture guide, original-aspect-ratio detection overlays, cautious player/ball suggested framing, and explicit local detector device selection.
 
 ## Start locally
-This is a **single trusted operator private pilot**, not ready for public tenant use. It binds only to localhost and rejects public-release configuration. Model weights and Python environment are referenced in place in an authorized local runtime; copies of local worker source live here. No old credentials, footage, rendered clips, state, Git history or model weights were copied. The new runtime generated independent 0600 tokens and 0700 data directories.
+This is a **private pilot on one computer**, not ready for the public. It binds only to localhost and rejects public-release configuration. Model weights and Python environment are referenced in place in an authorized local runtime; copies of local worker source live here. No old credentials, footage, rendered clips, state, Git history or model weights were copied. The new runtime generated independent 0600 tokens and 0700 data directories.
 
 Prerequisites: Node/Next, FFmpeg and FFprobe, Python CV environment and existing local weights. The installed dependencies in this folder are independent copies. For a new machine, install the locked dependencies with `npm ci` and supply authorized local weights and environment to the setup script; never commit credentials.
 
@@ -30,6 +30,9 @@ Device options: `VIGIL2_INFERENCE_DEVICE=cpu` (tested), `mps`, `cuda`, `cuda:N`.
 - Background checkpointed analysis (0.5/1/2 second samples, plus opt-in 0.25 second dense review for clips up to five minutes), pause/resume/retry/cancel, no incomplete publication. Local detector reads validated in-memory frames; externals disabled.
 - Tracklets are temporary observations. Name only by human review; uncertain or rejected candidates are not safe evidence. Occlusion/re-entry may require new manual anchor. The VIGIL2 framing overlay uses a unique person-confirmed track only; unknown, conflicting and missing observations return the full field. Ball candidates are explicitly unverified, not proof of possession. Original footage never altered.
 - **One-tap stats:** a person watching the video taps what the player does (pass, shot, goal, tackle and so on). Totals come only from those taps, and any tap can be removed.
+- **Find a player again:** after the follow stops, the app shows up to 12 people from the next picture, likeliest first, and a person picks. It uses shirt colour, size and position.
+- **Suggested plays:** where the ball was seen by a confirmed player, the app asks "was this a play?" Nothing counts until a person answers.
+- **Families:** the owner invites each family from Account and privacy. Families have separate data, and can delete it, download it, or have old games deleted automatically.
 - **Player and ball detector:** D-FINE (Apache-2.0) once set up with `scripts/setup-detector.py`; without it, the older YOLO detector (AGPL-3.0). Measured results and limits: [docs/DETECTOR-BENCHMARK.md](docs/DETECTOR-BENCHMARK.md). Ball pictures used for training: box2boxcam by Thibault Gillard, CC BY 4.0.
 - **Follow a player (Deep review, off by default):** a person draws a box around one player and SAM 2.1 follows them on this computer until they are hidden, leave the picture or the box jumps, for up to ten minutes a mark. It never restarts by itself. The result counts as film of that player only after a person plays it back and confirms all of it, or the part up to a chosen moment. It takes roughly three seconds of work per second of video on an M3 Pro, and it does not detect passes, shots or touches.
 - Review candidates and parent-created personalized clips, coach marks, event-based statistics and highlights. Verified coach labels drive counts. Automatic pass/shot/goal/assist recognition is **not independently established**; no synthetic metric is a real soccer statistic. No unreviewed model prediction is promoted to a verified event.
@@ -40,11 +43,10 @@ Device options: `VIGIL2_INFERENCE_DEVICE=cpu` (tested), `mps`, `cuda`, `cuda:N`.
 source .env.pilot
 node --import tsx scripts/long-match-plan.ts
 node scripts/browser-smoke.mjs /tmp/vigil2-mobile-smoke.png
+node scripts/families-browser.mjs
 node --import tsx scripts/commercial-preflight.ts
 ```
-The browser test creates a separate disposable state, synthetic recording and credentials. It tests the optimized server, real local background detector, auth/private playback and mobile rendering without accessing real footage. The long-match plan uses a low-resolution 90-minute synthetic blank recording; it does not certify processing every sample or real-match model performance. The commercial gate is intentionally BLOCKED for the single-operator build, even if tests pass.
+The browser test creates a separate disposable state, synthetic recording and credentials. It tests the optimized server, real local background detector, auth/private playback and mobile rendering without accessing real footage. The long-match plan uses a low-resolution 90-minute synthetic blank recording; it does not certify processing every sample or real-match model performance. The commercial gate is intentionally BLOCKED for this build, even if tests pass.
 
 ## Launch prerequisites (not yet satisfied)
-The current detector uses Ultralytics YOLO, which is AGPL-3.0: a public or commercial launch needs an Ultralytics commercial license, compliance with the AGPL, or a different detector. Confirm training-data terms for the ReID weights too. SAM 2.1 is Apache-2.0.
-
-Authorized independently labeled youth soccer holdout with IDF1 and false-assignment metrics; small-ball precision/recall and event acceptance; real physical mobile camera checks and full 90-minute real-match throughput/cost; privacy/retention/deletion, collaboration/multi-tenant authorization, independent security and model licensing reviews; an explicitly approved persistent hosting environment. No public deployment or paid compute was created.
+See [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md) for every release gate, the licences and what is still blocked. No public deployment or paid compute was created.

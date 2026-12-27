@@ -421,6 +421,18 @@ export type PlayerFollow = {
   createdAt: string;
 };
 
+/** What a person said about a suggested play. A dismissed suggestion is not offered again. */
+export type SuggestionDecision = {
+  id: string;
+  matchId: string;
+  videoSourceId: string;
+  playerId: string;
+  tSec: number;
+  decision: "CONFIRMED" | "DISMISSED";
+  eventId?: string;
+  createdAt: string;
+};
+
 export type ReelClipSource = "PLAY" | "LOCKED_STRETCH" | "MOMENT_PRESENT" | "COACH_MARK";
 
 export type ReelClip = {
@@ -504,6 +516,7 @@ export type SportState = {
   parentKeeps: ParentKeep[];
   targetLocks: TargetLock[];
   follows: PlayerFollow[];
+  suggestionDecisions: SuggestionDecision[];
   captureTargets: CaptureTarget[];
   events: MatchEvent[];
   observations: CoachingObservation[];
@@ -534,6 +547,7 @@ export function emptySportState(): SportState {
     parentKeeps: [],
     targetLocks: [],
     follows: [],
+    suggestionDecisions: [],
     captureTargets: [],
     events: [],
     observations: [],

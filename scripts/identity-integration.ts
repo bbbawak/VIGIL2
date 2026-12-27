@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import path from "node:path";
-import {GET as workspace,POST as action} from "../src/app/api/sport/route";
-import {POST as upload} from "../src/app/api/sport/upload/route";
+import {GET as raw_workspace,POST as raw_action} from "../src/app/api/sport/route";
+import {POST as raw_upload} from "../src/app/api/sport/upload/route";
 import {queueAnalysis,runAnalysisBatch} from "../sport-vigil/analysis-jobs";
 import {detectLocalSportFrame} from "../sport-vigil/adapters/local-detector";
 import {closeWorkerTransport} from "../sport-vigil/adapters/worker-transport";
 import {getSportState} from "../sport-vigil/store";
+import {asOwner} from "./signed-routes";
+process.env.VIGIL2_RESEARCH_REID="enabled"; // tests the research-only matching model, which the app leaves off
+const workspace=asOwner(raw_workspace),action=asOwner(raw_action),upload=asOwner(raw_upload);
 const act=(body:unknown)=>action(new Request("http://localhost/api/sport",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}));
 async function main(){
  const dir=mkdtempSync(path.join(tmpdir(),"vigil-identity-"));

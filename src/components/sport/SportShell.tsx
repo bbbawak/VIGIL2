@@ -9,6 +9,7 @@ const NAV = [
   { href: "/sport#matches", label: "Matches" },
   { href: "/sport#players", label: "Players" },
   { href: "/sport#training", label: "Training" },
+  { href: "/sport/account", label: "Account and privacy" },
 ];
 
 export function SportShell({ children }: { children: React.ReactNode }) {

@@ -5,10 +5,11 @@
 import { keepAwakeWhile } from "./keep-awake";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { atomicJson, withLocalFileLock } from "./atomic-files";
 import { probeVideo } from "./decode";
+import { familyPath } from "./family";
 import { getSportState, sportDataFile } from "./store";
 
 export type DeepBox = [number, number, number, number];
@@ -30,7 +31,12 @@ export function deepReviewEnabled() {
   return process.env.VIGIL2_DEEP_REVIEW === "enabled" && !!process.env.VIGIL2_SAM_DIR && !!process.env.SPORT_VIGIL_PYTHON;
 }
 function root() {
-  return path.join(process.env.SPORT_VIGIL_JOB_DIR?.trim() || path.join(path.dirname(sportDataFile()), "sport-analysis-jobs"), "deep-review");
+  return path.join(familyPath("jobs", () => process.env.SPORT_VIGIL_JOB_DIR?.trim() || path.join(path.dirname(sportDataFile()), "sport-analysis-jobs")), "deep-review");
+}
+/** Stops and removes any follow of a recording that is being deleted. */
+export function forgetDeepReview(videoId: string) {
+  const file = jobFile(videoId);
+  if (existsSync(path.dirname(file))) withLocalFileLock(file, () => rmSync(path.dirname(file), { recursive: true, force: true }));
 }
 function jobFile(videoId: string) {
   return path.join(root(), createHash("sha256").update(videoId).digest("hex"), "job.json");

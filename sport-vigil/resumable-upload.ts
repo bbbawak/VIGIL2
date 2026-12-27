@@ -6,6 +6,8 @@ import {sportUploadDir} from "./uploads";
 import {getSportState} from "./store";
 import {probeVideo} from "./decode";
 import {attachVideoSource} from "./match";
+import {currentAccount,OWNER} from "./family";
+import {storageUsed} from "./privacy";
 export const CHUNK_BYTES=8*1024*1024;
 export const MAX_RESUMABLE_BYTES=4*1024*1024*1024;
 type Session={id:string;matchId:string;name:string;extension:string;size:number;chunks:number;received:number[];digests:Record<string,string>;createdAt:number;status:"OPEN"|"COMPLETE"|"CANCELLED";videoId?:string};
@@ -19,6 +21,7 @@ export function beginUpload(matchId:string,name:string,size:number){
  if(!getSportState().matches.some(m=>m.id===matchId))throw new Error("Match not found");
  if(!Number.isSafeInteger(size)||size<1||size>MAX_RESUMABLE_BYTES)throw new Error("Choose a recording no larger than 4 GiB.");
  const extension=path.extname(name).toLowerCase();if(![".mp4",".webm",".mov",".m4v"].includes(extension))throw new Error("Unsupported video format");
+ const allowed=Number(process.env.VIGIL2_FAMILY_STORAGE_GB??20)*1024**3;if(currentAccount().familyId!==OWNER&&storageUsed()+size>allowed)throw new Error("Your family's storage is full. Delete an old game first.");
  mkdirSync(root(),{recursive:true,mode:0o700});const fs=statfsSync(root());if(fs.bavail*fs.bsize<2*size+128*1024*1024)throw new Error("Insufficient local disk space for this upload.");
  const id=randomUUID(),s:Session={id,matchId,name:path.basename(name).slice(0,160),extension,size,chunks:Math.ceil(size/CHUNK_BYTES),received:[],digests:{},createdAt:Date.now(),status:"OPEN"};atomicJson(sessionFile(id),s);return view(s);
 }

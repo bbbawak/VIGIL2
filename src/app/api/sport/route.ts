@@ -1,3 +1,4 @@
+import { forAccount } from "@/lib/auth";
 import {verifyPreviewSelection} from "@sport-vigil/preview-target";
 import { setCaptureTarget, targetAnalysis } from "@sport-vigil/capture-target";
 import { answerFromLedger } from "@sport-vigil/analyst";
@@ -12,6 +13,7 @@ import { createMatch } from "@sport-vigil/match";
 import { keepClipForPlayer, releaseParentKeep } from "@sport-vigil/parent-film";
 import { lockTargetFromCoach, removeTrackIdentity } from "@sport-vigil/target-lock";
 import { addRosterEntry, createPlayer } from "@sport-vigil/roster";
+import { answerSuggestion, suggestPlays, whoIsIt } from "@sport-vigil/suggestions";
 import { attachSyntheticClip, ensureWorkspace, sportSnapshot } from "@sport-vigil/workspace";
 import type { CoachMarkKind, EventResult, EventType, PitchPosition, ReelKind } from "@sport-vigil/types";
 
@@ -28,11 +30,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-export async function GET() {
+async function get() {
   return Response.json(sportSnapshot());
 }
 
-export async function POST(request: Request) {
+async function post(request: Request) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action ?? "");
   // Sampled boxes are most of a long match and no action here changes them, so the page keeps its copy.
@@ -152,6 +154,14 @@ export async function POST(request: Request) {
       const playerId = String(body.playerId ?? "");
       return Response.json({ game: buildPlayerGame(matchId, playerId), passport: passportSummary(playerId) });
     }
+    if (action === "who_is_it" || action === "suggest_plays" || action === "answer_suggestion") {
+      const where = { matchId: String(body.matchId ?? ""), videoSourceId: String(body.videoSourceId ?? ""), playerId: String(body.playerId ?? "") };
+      if (action === "who_is_it") return Response.json({ who: await whoIsIt({ ...where, fromSec: Number(body.fromSec) }) });
+      if (action === "suggest_plays") return Response.json(await suggestPlays(where));
+      const play = body.play as { type?: unknown; result?: unknown } | undefined;
+      answerSuggestion({ ...where, tSec: Number(body.tSec), teamId: body.teamId ? String(body.teamId) : undefined, play: play ? { type: String(play.type) as EventType, result: play.result ? (String(play.result) as EventResult) : undefined } : undefined });
+      return reply();
+    }
     if (action === "rediscover") {
       const result = await rediscoverTarget(String(body.lockId ?? ""));
       return Response.json({ result, snapshot: slim() });
@@ -203,3 +213,6 @@ export async function POST(request: Request) {
     return Response.json({ error: error instanceof Error ? error.message : "Sport action failed" }, { status: 400 });
   }
 }
+
+export const GET = forAccount(get);
+export const POST = forAccount(post);

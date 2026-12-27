@@ -1,3 +1,5 @@
+import { logAccess } from "@sport-vigil/access-log";
+import { forAccount } from "@/lib/auth";
 import { createReadStream, existsSync, statSync } from "fs";
 import path from "path";
 import { Readable } from "stream";
@@ -6,7 +8,7 @@ import { getSportState } from "@sport-vigil/store";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function get(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const state = getSportState();
   const reel = (state.reels ?? []).find((row) => row.id === id);
@@ -18,6 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const name = `${(player?.displayName ?? "player").replace(/[^\w-]+/g, "_")}-${reel.kind.toLowerCase()}.mp4`;
   const stat = statSync(file);
   const download = new URL(request.url).searchParams.get("download") === "1";
+  if (!request.headers.get("range") || !download) logAccess(download ? "HIGHLIGHT_DOWNLOADED" : "HIGHLIGHT_OPENED", id);
   const headers: Record<string, string> = {
     "Content-Type": "video/mp4",
     "Accept-Ranges": "bytes",
@@ -40,3 +43,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const stream = Readable.toWeb(createReadStream(file)) as ReadableStream;
   return new Response(stream, { headers: { ...headers, "Content-Length": String(stat.size) } });
 }
+
+export const GET = forAccount(get);

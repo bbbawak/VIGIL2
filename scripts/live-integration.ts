@@ -6,16 +6,19 @@ import path from "node:path";
 import {NextRequest} from "next/server";
 import {proxy} from "../src/proxy";
 import {POST as login} from "../src/app/api/auth/login/route";
-import {GET as workspace,POST as action} from "../src/app/api/sport/route";
-import {POST as resumePost,PUT as resumePut} from "../src/app/api/sport/resumable-upload/route";
-import {GET as media} from "../src/app/api/sport/media/[id]/route";
-import {POST as analysis,GET as analysisStatus} from "../src/app/api/sport/analysis/route";
+import {GET as raw_workspace,POST as raw_action} from "../src/app/api/sport/route";
+import {POST as raw_resumePost,PUT as raw_resumePut} from "../src/app/api/sport/resumable-upload/route";
+import {GET as raw_media} from "../src/app/api/sport/media/[id]/route";
+import {POST as raw_analysis,GET as raw_analysisStatus} from "../src/app/api/sport/analysis/route";
 import {runAnalysisBatch,controlAnalysis} from "../sport-vigil/analysis-jobs";
 import {detectLocalSportFrame} from "../sport-vigil/adapters/local-detector";
 import {closeWorkerTransport,requestStdio} from "../sport-vigil/adapters/worker-transport";
 import {cropBox,embedCropsOnWorker,frameFile} from "../sport-vigil/adapters/reid-client";
 import {getSportState} from "../sport-vigil/store";
 import {sessionValue,SESSION_COOKIE} from "../src/lib/auth";
+import {asOwner} from "./signed-routes";
+process.env.VIGIL2_RESEARCH_REID="enabled"; // tests the research-only matching model, which the app leaves off
+const workspace=asOwner(raw_workspace),action=asOwner(raw_action),resumePost=asOwner(raw_resumePost),resumePut=asOwner(raw_resumePut),media=asOwner(raw_media),analysis=asOwner(raw_analysis),analysisStatus=asOwner(raw_analysisStatus);
 const origin="http://localhost:3000";
 const json=(url:string,body:unknown)=>new Request(origin+url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 async function main(){
@@ -61,8 +64,8 @@ async function main(){
     assert.equal(await runAnalysisBatch(videoId,actual),undefined);
     controlAnalysis(match.id,videoId,"resume");
     // Genuine failed worker spawn while checkpoint exists; no partial publication or sample loss.
-    const original=process.env.SPORT_VIGIL_PYTHON;process.env.SPORT_VIGIL_PYTHON="/does-not-exist/vigil-python";
-    const failed=await runAnalysisBatch(videoId,detectLocalSportFrame,1);process.env.SPORT_VIGIL_PYTHON=original;
+    const setting=process.env.VIGIL2_DETECTOR==="dfine"?"VIGIL2_DETECTOR_PYTHON":"SPORT_VIGIL_PYTHON";const original=process.env[setting];process.env[setting]="/does-not-exist/vigil-python";
+    const failed=await runAnalysisBatch(videoId,detectLocalSportFrame,1);process.env[setting]=original;
     assert.equal(failed?.sampled,first.sampled);assert.equal(failed?.failures,1);
     assert.equal(getSportState().detections.filter(d=>d.videoSourceId===videoId).length,0);
    }
@@ -84,7 +87,7 @@ async function main(){
   const corrupt=Buffer.from("not a video");const bad=(await(await resumePost(json(route,{action:"begin",matchId:match.id,name:"bad.mp4",size:corrupt.length,recordingConsent:true}))).json()).session;
   assert.equal((await resumePut(new Request(origin+route+`?id=${bad.id}&index=0`,{method:"PUT",body:new Uint8Array(corrupt),headers:{"x-chunk-sha256":createHash("sha256").update(corrupt).digest("hex")}}))).status,200);
   assert.equal((await resumePost(json(route,{action:"finish",id:bad.id}))).status,409);
-  checks.push("actual multi-chunk upload, consent, incomplete upload, checksum and conflict, idempotent publication, byte-exact playback and invalid range","actual queue, pause, transport outage, restart, exactly-once sampling and complete publication","fresh YOLO inference and OSNet crops including malformed crop rejection","corrupted video rejection");
+  checks.push("actual multi-chunk upload, consent, incomplete upload, checksum and conflict, idempotent publication, byte-exact playback and invalid range","actual queue, pause, transport outage, restart, exactly-once sampling and complete publication","fresh detector inference and OSNet crops including malformed crop rejection","corrupted video rejection");
   const snapshot=await(await workspace()).json();assert.ok(snapshot.state.videoSources.every((v:any)=>v.storagePath==="available"));assert.equal(snapshot.state.reidEmbeddings.length,0);
   checks.push("private snapshot hides filesystem paths and embeddings");
   console.log(JSON.stringify({status:"PASS",transport:"actual Python FastAPI in-process ASGI through subprocess JSON lines; no replay",elapsedSec:Math.round((Date.now()-started)/100)/10,checks,clips,limitations:"Direct Next handler calls, no HTTP listener or browser; not labeled accuracy validation."},null,2));

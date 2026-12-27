@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { atomicJson, withLocalFileLock } from "./atomic-files";
+import { familyPath } from "./family";
 import { emptySportState, type SportState } from "./types";
 
 /**
@@ -18,7 +19,7 @@ type Cache = { file: string; stamp: string; state: SportState; samplesFile?: str
 let cache: Cache | undefined;
 let samplesCache: { file: string; rows: Sampled } | undefined;
 export function sportDataFile(): string {
-  return process.env.SPORT_VIGIL_DATA_FILE?.trim() || path.join(process.cwd(), "data", "sport-vigil.json");
+  return familyPath("state.json", () => process.env.SPORT_VIGIL_DATA_FILE?.trim() || path.join(process.cwd(), "data", "sport-vigil.json"));
 }
 function stamp(file: string) { const stat = statSync(file); return `${stat.ino}:${stat.size}:${stat.mtimeMs}`; }
 function readSamples(main: string, name: unknown): Sampled {

@@ -404,3 +404,11 @@
 .deep-box.is-unsure span { background: #ffc46b; }
 .quick-log { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .5rem; margin-top: .6rem; }
 .quick-log .sport-btn { min-height: 48px; }
+.find-again { margin-top: 0.9rem; padding-top: 0.8rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.find-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.5rem; margin: 0.6rem 0; }
+.find-people button { padding: 0; border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 10px; overflow: hidden; background: #0b1512; cursor: pointer; min-height: 120px; }
+.find-people button:hover, .find-people button:focus-visible { border-color: #8df5ba; }
+.find-people img { display: block; width: 100%; height: 150px; object-fit: contain; }
+.play-suggestion { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+/* A long menu scrolls sideways on a phone; it must never make the page wider than the screen. */
+@media (max-width: 960px) { .sport-shell { grid-template-columns: minmax(0, 1fr); } .sport-rail, .sport-main { min-width: 0; } }

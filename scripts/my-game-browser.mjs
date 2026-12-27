@@ -3,7 +3,7 @@
  * Uses throwaway state and credentials. */
 import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
-import {existsSync,mkdirSync,mkdtempSync,rmSync} from "node:fs";
+import {cpSync,existsSync,mkdirSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import path from "node:path";
 import net from "node:net";
@@ -61,13 +61,17 @@ try{
  await page.locator(`button[title="${best.d.trackId}"]`).click();await button("Yes, that's Sam").click();await page.getByRole("heading",{name:"Sam's game"}).waitFor({timeout:60_000});await page.getByText("confirmed on film").waitFor();
  const confirmed=(await page.locator(".sport-stat > div",{hasText:"confirmed on film"}).locator("strong").textContent())?.trim();
  await seek(t+5);await page.locator(".deep-box").waitFor();assert.equal(await stat("passes completed"),"1/2");await page.screenshot({path:path.join(shots,"3-game.png"),fullPage:true});
+await page.waitForTimeout(500);if(process.env.VIGIL2_KEEP_STATE)cpSync(root,process.env.VIGIL2_KEEP_STATE,{recursive:true});step="answering a suggestion";const ask=page.getByRole("region",{name:"Suggested plays"});await ask.scrollIntoViewIfNeeded();const offered=await ask.locator(".play-suggestion").count();
+ if(offered){await ask.screenshot({path:path.join(shots,"7-suggestions.png")});const before=await stat("tackles");await ask.locator("select").first().selectOption("Tackle");await page.waitForFunction(n=>document.querySelectorAll(".play-suggestion").length===n,offered-1);assert.equal(Number(await stat("tackles")),Number(before)+1);}
+ step="finding the player again";await page.getByRole("button",{name:/^Remove 0:\d\d to 0:\d\d$/}).click();await seek(t+10);await page.getByRole("button",{name:/^Only up to/}).click();await button("Find Sam again").click();await page.getByText("Which one is Sam?").waitFor();const shown=await page.locator(".find-people button").count();assert.ok(shown>=2,"Nobody to pick from");
+ await page.locator('[aria-label="Find Sam again"]').screenshot({path:path.join(shots,"6-find-again.png")});await page.locator(".find-people button").first().click();await button("Cancel deep review").waitFor();await button("Cancel deep review").click();await button("Mark a player").waitFor();assert.equal(await stat("passes completed"),"1/2"); // picking alone counts nothing
  step="making a highlight";await seek(30);await button("Tackle").click();await page.getByText("Tackle saved at").waitFor();await page.getByLabel("Reel kind").selectOption("BEST");await button("Make my highlight").click();await page.getByRole("link",{name:"Download"}).waitFor({timeout:90_000});
  step="checking the player page";await page.goto(base+"/sport");await page.getByRole("link",{name:/#4 Sam/}).click();await page.getByText("Passes 1/2").waitFor();
  const together=()=>page.evaluate(()=>{const v=document.querySelector(".sport-video");v.scrollIntoView({block:"start"});const b=[...document.querySelectorAll(".quick-log button")].at(-1).getBoundingClientRect(),r=v.getBoundingClientRect();return r.top>=-1&&b.bottom<=window.innerHeight;});
  step="checking the player can be watched while tapping";await page.goto(base+"/sport/film");await page.getByRole("heading",{name:"Sam's game"}).waitFor();await page.waitForTimeout(800);assert.ok(await together(),"The stat buttons do not fit on screen with the video");await page.screenshot({path:path.join(shots,"5-together.png")});
  step="checking phone size";await page.setViewportSize({width:390,height:844});await page.goto(base+"/sport/film");await button("Good pass").waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,"The page is wider than a phone");await page.waitForTimeout(800);assert.ok(await together(),"The stat buttons do not fit on a phone with the video");await page.screenshot({path:path.join(shots,"4-phone.png")});
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({result:"PASS",followed,followedOnFilm,confirmedOnFilm:confirmed}));
+ console.log(JSON.stringify({result:"PASS",followed,followedOnFilm,confirmedOnFilm:confirmed,shown,offered}));
 }catch(error){console.error("Error while "+step+": "+(error instanceof Error?error.message:error));await page?.screenshot({path:path.join(shots,"failed.png"),fullPage:true}).catch(()=>{});process.exitCode=1;}finally{
  await browser?.close();
  for(const p of [worker,server])if(p&&p.exitCode===null){p.kill("SIGTERM");await new Promise(r=>{p.once("exit",r);setTimeout(r,2000).unref()})}

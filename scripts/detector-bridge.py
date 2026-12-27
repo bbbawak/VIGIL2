@@ -98,6 +98,9 @@ def main():
             if message["endpoint"] == "/detect": reply = {"status": 200, "body": answer(detector, body)}
             elif message["endpoint"] == "/sport-reid":
                 if len(body.get("images_b64", [])) > 64: raise ValueError("Too many crops")
+                # These weights came from pictures shared for research only, so the app runs without them.
+                if os.environ.get("VIGIL2_RESEARCH_REID") != "enabled":
+                    wire.write(json.dumps({"status": 200, "body": {"ok": False, "provider": "UNAVAILABLE", "reason": "off_research_licence", "items": []}}) + "\n"); wire.flush(); continue
                 if reid is None:
                     sys.path.insert(0, os.environ["SPORT_VIGIL_WORKER_DIR"]); from vigil_worker import sport_reid as reid
                 reply = {"status": 200, "body": reid.sport_reid(reid.SportReidRequest(images_b64=body.get("images_b64", [])))}

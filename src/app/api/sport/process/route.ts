@@ -1,3 +1,4 @@
+import { forAccount } from "@/lib/auth";
 import { detectLocalSportFrame } from "@sport-vigil/adapters/local-detector";
 import { getAnalysisJob } from "@sport-vigil/analysis-jobs";
 import { processMatchVideo } from "@sport-vigil/process";
@@ -6,7 +7,7 @@ import { sportSnapshot } from "@sport-vigil/workspace";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
-export async function POST(request: Request) {
+async function post(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     matchId?: string;
     videoSourceId?: string;
@@ -29,3 +30,5 @@ export async function POST(request: Request) {
   return Response.json({ result, snapshot: sportSnapshot() });
   } catch (error) { return Response.json({error:error instanceof Error ? error.message : "Video processing failed"},{status:400}); }
 }
+
+export const POST = forAccount(post);

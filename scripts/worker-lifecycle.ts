@@ -3,10 +3,12 @@ import path from "node:path";
 import {readFileSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {spawnSync} from "node:child_process";
-import {GET as workspace} from "../src/app/api/sport/route";
-import {POST as upload} from "../src/app/api/sport/upload/route";
+import {GET as raw_workspace} from "../src/app/api/sport/route";
+import {POST as raw_upload} from "../src/app/api/sport/upload/route";
 import {queueAnalysis,getAnalysisJob,controlAnalysis} from "../sport-vigil/analysis-jobs";
 import {getSportState} from "../sport-vigil/store";
+import {asOwner} from "./signed-routes";
+const workspace=asOwner(raw_workspace),upload=asOwner(raw_upload);
 async function main(){
  const dir=mkdtempSync(path.join(tmpdir(),"vigil-worker-lifecycle-"));
  Object.assign(process.env,{SPORT_VIGIL_DATA_FILE:path.join(dir,"state.json"),SPORT_VIGIL_UPLOAD_DIR:path.join(dir,"uploads"),SPORT_VIGIL_JOB_DIR:path.join(dir,"jobs"),SPORT_VIGIL_FRAME_DIR:path.join(dir,"frames")});

@@ -1,9 +1,10 @@
 import { execFileSync } from "child_process";
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import path from "path";
+import { familyPath } from "./family";
 
 export function sportFrameDir() {
-  return process.env.SPORT_VIGIL_FRAME_DIR?.trim() || path.join(process.cwd(), "data", "sport-frames");
+  return familyPath("frames", () => process.env.SPORT_VIGIL_FRAME_DIR?.trim() || path.join(process.cwd(), "data", "sport-frames"));
 }
 
 export function probeVideo(storagePath: string): {

@@ -4,7 +4,7 @@ import { useState, type RefObject } from "react";
 import { clock } from "./CoachSignal";
 import type { SportSnapshot } from "./types";
 
-const PLAYS = [
+export const PLAYS = [
   { label: "Good pass", type: "PASS", result: "COMPLETED" },
   { label: "Missed pass", type: "PASS", result: "INCOMPLETE" },
   { label: "Goal", type: "SHOT", result: "GOAL" },

@@ -1,15 +1,18 @@
+import { logAccess } from "@sport-vigil/access-log";
+import { forAccount } from "@/lib/auth";
 import { createReadStream, existsSync, statSync } from "fs";
 import { Readable } from "stream";
 import { getSportState } from "@sport-vigil/store";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function get(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const video = getSportState().videoSources.find((row) => row.id === id);
   if (!video?.storagePath || !existsSync(video.storagePath)) {
     return new Response("Sport media not found", { status: 404 });
   }
+  logAccess("VIDEO_OPENED", id);
   const stat = statSync(video.storagePath);
   const range = request.headers.get("range");
   const match = range ? /^bytes=(\d+)-(\d*)$/.exec(range) : null;
@@ -39,3 +42,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     headers: { ...headers, "Content-Length": String(stat.size) },
   });
 }
+
+export const GET = forAccount(get);
