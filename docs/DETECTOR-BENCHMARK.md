@@ -55,6 +55,34 @@ A ball box bigger than a fifth of the picture is refused, and one that sits on t
 
 A follow stops at every camera cut or fade, because the model can otherwise carry on with another player (seen twice in broadcast footage). Every frame is compared with the next at 25 a second. On about 11 minutes of cut-up highlights it caught every cut found by eye, including one that a first version missed; it was tuned on that footage, and no complete list of cuts exists. On two uncut phone clips it stopped wrongly once in 6 minutes, when someone blocked the view.
 
+## Keeping the same person from picture to picture
+
+Added December 28, 2026 (`sport-vigil/link-people.ts`). The old tracker joined boxes that overlapped. At two pictures a second most do not, because the camera and the players move too far. The new one reads the camera's pan and zoom from the people, pairs everybody at once, and keeps a join only when working forwards and backwards in time agree. A cut ends every track.
+
+Measured with the app's own detector on [SoccerTrack v2](https://github.com/AtomScott/SoccerTrack-v2) (CC BY 4.0, Scott et al.): four labelled minutes each of six university matches. Those cameras are fixed, so a window that pans and zooms like a broadcast was cut from the wide picture. Settings were chosen on the training matches and committed before the test matches were scored, once.
+
+| | Matches | Players found | Kept from one picture to the next: before, now | Joins to the wrong person: before, now |
+| --- | --- | --- | --- | --- |
+| Training | 118575, 118577, 118578 | 95.0-96.9% | 16-21%, 86-89% | 18-21%, 1.6-2.0% |
+| Validation | 117093 | 95.7% | 22%, 79% | 17%, 1.6% |
+| **Test, held back** | 128057, 132831 | 95.8%, 97.3% | 21-23%, **85%** | 13-18%, **1.2-1.5%** |
+
+This is not whole-match identity. On the test matches a player's four minutes are still in many pieces: the identity score (IDF1) is 12-13%, up from 2%. In three broadcast videos a typical unbroken stretch is 2 to 2.5 seconds, and nobody was carried over the two cuts checked. The simulated camera never cuts and has no motion blur. Joining pieces across a cut needs shirt numbers or a person.
+
+Choosing the match ball when several are found was tried and left out: on 24 pictures labelled without seeing its answer, it was right in 17.
+
+## Speed
+
+Measured December 28, 2026 on an M3 Pro Mac with 18 GB, two pictures a second. The new way of reading video gave exactly the same people, balls and tracks as the old one on the same two minutes, in half the time (225 to 112 seconds).
+
+| Video | Length | Time taken | Most memory |
+| --- | --- | --- | --- |
+| Haiti v Scotland | 8.3 min | 9.1 min | 666 MB |
+| England v Ghana | 10.0 min | 9.8 min | 784 MB |
+| Brazil v Haiti | 15.8 min | 18.6 min | 689 MB |
+
+The detector also uses about 2.3 GB of graphics memory. Other work ran on the Mac during parts of the first and third. These times are from before the new tracker, which adds about 5 seconds. A full 90 minutes has not been timed. A 60 W charger cannot keep up: the battery drains while plugged in.
+
 ## Limits
 
 - Not tested on children, on a full match, or for players on amateur footage beyond earlier short clips.
