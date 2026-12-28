@@ -64,6 +64,28 @@ class Gate:
         self.last = box
         return {"t": t, "state": "FOUND", "box": box}
 
+def small(image):
+    """A 96x54 copy, enough to tell one camera shot from another."""
+    import numpy as np
+    return np.asarray(image.convert("RGB").resize((96, 54), 4), dtype=np.float32)  # 4 = average each block
+
+def new_shot(a, b, fade=False):
+    """True when picture b comes from another camera shot than a: the colours differ AND no sliding of
+    one over the other makes them agree. A pan slides; a small head or a light change keeps the rest.
+    Someone filling a fifth of the view can also count as a cut: the follow then stops and asks, which is the safe mistake.
+    `fade` is the stricter limit for pictures half a second apart, which catches slow fades."""
+    import numpy as np
+    count = lambda v: np.bincount(((v//43).astype(int)*(36, 6, 1)).sum(2).ravel(), minlength=216)/(v.shape[0]*v.shape[1])
+    colour = np.abs(count(a)-count(b)).sum()/2
+    if colour < (.3 if fade else .15): return False
+    limit, (h, w) = (.4 if fade else .6 if colour >= .28 else .45), a.shape[:2]; x, y = a.mean(2), b.mean(2)
+    for dy in range(-12, 13, 2):
+        for dx in range(-48, 49, 2):
+            p = x[max(0, dy):h+min(0, dy), max(0, dx):w+min(0, dx)]; q = y[max(0, -dy):h+min(0, -dy), max(0, -dx):w+min(0, -dx)]
+            p, q = p-p.mean(), q-q.mean()
+            if (p*q).sum() >= limit*(np.sqrt((p*p).sum()*(q*q).sum())+1e-6): return False
+    return True
+
 def request(raw):
     r = json.loads(raw); box = [float(v) for v in r["box"]]; start, sec = float(r["startSec"]), float(r["durationSec"])
     if len(box) != 4 or not all(0 <= v <= 1 for v in box) or box[0] >= box[2] or box[1] >= box[3]: raise ValueError("Invalid player box.")
@@ -117,7 +139,7 @@ def main():
             def __len__(self): return len(reader.times)
             def __getitem__(self, i): return _load_img_as_tensor(reader.frame(i), image_size)[0].float().sub_(mean).div_(std)
         return Frames(), h, w
-    began = time.monotonic(); rows = []; gate = Gate()
+    began = time.monotonic(); rows = []; gate = Gate(); shots = []
     with tempfile.TemporaryDirectory(prefix="vigil2-deep-") as d, torch.inference_mode():
         reader = Reader(video, start, sec, Path(d)); times = reader.times; emit(type="progress", done=0, total=len(times))
         model = build_sam2_video_predictor("configs/sam2.1/sam2.1_hiera_t.yaml", str(weights), device=device, apply_postprocessing=False)
@@ -130,7 +152,10 @@ def main():
         keep = max(model.max_obj_ptrs_in_encoder, model.num_maskmem*model.memory_temporal_stride_for_eval)+2
         try:
             for i, _, scores in model.propagate_in_video(state, start_frame_idx=0):
-                rows.append(gate.add(times[i], mask_box((scores[0, 0] > 0).cpu().numpy())))
+                with Image.open(reader.frame(i)) as im: shots = [*shots[-2:], small(im)]
+                # After a camera cut the model may settle on a different player in the same place, so a person has to look.
+                cut = len(shots) > 1 and new_shot(shots[-2], shots[-1]) or len(shots) > 2 and new_shot(shots[-3], shots[-1], fade=True)
+                rows.append(gate.add(times[i], None if cut else mask_box((scores[0, 0] > 0).cpu().numpy())))
                 for per in state["output_dict_per_obj"].values():
                     cache = per["non_cond_frame_outputs"]
                     for k in [k for k in cache if k < i-keep]: del cache[k]
