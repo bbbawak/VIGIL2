@@ -1,9 +1,10 @@
-import { linkPeople } from "./link-people";
+import { linkPeople, type Move } from "./link-people";
 import { localBallReview } from "./local-review";
 import { randomUUID } from "crypto";
 import { buildBallTrajectory } from "./ball";
 import { extractSportFrame, probeVideo, sampleTimes } from "./decode";
 import { mapDetectorFrame, withoutLogos, type RawSportBox } from "./perception";
+import { joinMoves, type SampleMoves } from "./pixel-follower";
 import { getSportState, mutateSport } from "./store";
 import { SAME_TRACK_MAX_GAP_SEC } from "./target-lock";
 import { torsoHistogram, type TrackAppearance } from "./track-appearance";
@@ -36,7 +37,7 @@ export async function processMatchVideo(
   detect: DetectBoxesFn,
   options?: { everySec?: number; maxFrames?: number; experimentalAppearance?: boolean; trackingMode?:"conservative"|"motion-review";
     /** Internal worker-only: checkpoints are not accepted from HTTP requests. */
-    precomputed?: { runId: string; frames: Map<number, RawSportBox[]>; expectedSource: string; expectedRunId?: string } },
+    precomputed?: { runId: string; frames: Map<number, RawSportBox[]>; moves?: Map<number, SampleMoves>; expectedSource: string; expectedRunId?: string } },
 ): Promise<ProcessMatchResult> {
   const notes: string[] = [];
   const everySec = options?.everySec ?? 2;
@@ -97,6 +98,7 @@ export async function processMatchVideo(
   const newPlayers: PlayerDetection[] = [];
   const appearances = new Map<string, TrackAppearance>();
   const newBalls: BallDetection[] = [];
+  const places: { sample: number; place: number }[] = [], counts = new Map<number, number>();
   let sampled = 0;
   let sampledThroughSec: number | undefined;
   let failed = false;
@@ -123,7 +125,9 @@ export async function processMatchVideo(
     // Requests are independent single frames. Provider IDs must not be trusted as
     // a continuous track, nor may provider frame numbers replace our sample index.
     const mapped = mapDetectorFrame({ tSec, frameIndex: Math.round(tSec * 10), boxes: boxes.map(({ trackId, frameIndex, ...box }) => box) });
-    for (const row of mapped.players) {
+    counts.set(sampled - 1, mapped.players.length);
+    for (const [place, row] of mapped.players.entries()) {
+      places.push({ sample: sampled - 1, place });
       const id = `pdet:${randomUUID()}`;
       newPlayers.push({ id, matchId, videoSourceId, ...row });
       // Ephemeral histogram only: no cross-game identity or persistent body signature.
@@ -156,7 +160,7 @@ export async function processMatchVideo(
   const gaps = buildBallTrajectory(newBalls).filter((point) => point.gap).length;
   if (gaps) notes.push(`${gaps} ball gap(s). Occluded locations were not filled in as observations.`);
 
-  const association = assignTrackIds(newPlayers, appearances, options?.trackingMode === "motion-review" || Boolean(options?.experimentalAppearance), probe.width && probe.height ? probe.width / probe.height : undefined);
+  const association = assignTrackIds(newPlayers, appearances, options?.trackingMode === "motion-review" || Boolean(options?.experimentalAppearance), probe.width && probe.height ? probe.width / probe.height : undefined, options?.precomputed?.moves?.size ? joinMoves(places, counts, options.precomputed.moves) : undefined);
   if(options?.trackingMode==="motion-review")notes.push("Experimental motion-assisted tracklets: review only; no automatic identity confirmation.");
   for (const row of newPlayers) if (row.trackId) row.trackId = `${videoSourceId}:${row.trackId}`;
   if (association.ambiguousCount) {
@@ -199,7 +203,7 @@ export async function processMatchVideo(
   };
 }
 
-function assignTrackIds(players: PlayerDetection[], appearances: Map<string, TrackAppearance>, reviewMode: boolean, aspect?: number) {
+function assignTrackIds(players: PlayerDetection[], appearances: Map<string, TrackAppearance>, reviewMode: boolean, aspect?: number, moves?: (Move | undefined)[]) {
   const missing = players.filter((row) => !row.trackId);
   if (!missing.length) return { ambiguousCount: 0, fragmentCount: 0 };
   const rows = missing.map((row) => ({
@@ -207,7 +211,7 @@ function assignTrackIds(players: PlayerDetection[], appearances: Map<string, Tra
     className: row.className, role: row.role, appearance: appearances.get(row.id),
   }));
   if (!reviewMode) {
-    const linked = linkPeople(rows, { aspect });
+    const linked = linkPeople(rows, { aspect, moves: moves?.filter((_, i) => !players[i]!.trackId) });
     linked.labeled.forEach((label, i) => { missing[i]!.trackId = label.trackId; });
     return { ambiguousCount: linked.ambiguousCount, fragmentCount: linked.fragmentCount };
   }

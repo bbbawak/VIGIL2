@@ -10,6 +10,10 @@ const ASPECT = 16 / 9;
 const CROWD = 4;
 /** Share of people who must agree on one camera movement. Two unrelated scenes agree less than this. */
 const SAME_SCENE = 0.75;
+/** In body heights: the farthest followed pixels may end from the person they belong to. */
+const WATCHED = 0.45;
+/** A person stands clear when somebody else's box covers less of theirs than this. */
+const CLEAR = 0.15;
 /** Pictures farther apart than this are not compared. */
 const MAX_STEP_SEC = 0.75;
 /** The feet, because they stay on the ground when a box is cut short or someone raises an arm. */
@@ -64,6 +68,9 @@ export function cameraFromPeople(before: Person[], after: Person[], guess: Camer
   return best;
 }
 
+/** Movement across the picture, as shares of its width and height. */
+export type Move = { to?: readonly [number, number] | null; from?: readonly [number, number] | null };
+
 export type LinkOptions = {
   /** Longest time a player may be unseen and still keep their track. */
   maxGapSec?: number;
@@ -82,11 +89,13 @@ export type LinkOptions = {
   shirts?: readonly (readonly [number, number, number] | null | undefined)[];
   /** How much a clearly different shirt counts against a pairing. */
   shirtWeight?: number;
+  /** Where each person's own pixels were seen to go by the next picture, and come from since the last. Same order as the rows. */
+  moves?: readonly (Move | undefined)[];
   /** Keep only what linking forwards and linking backwards in time agree on. */
   bothWays?: boolean;
 };
 
-type Track = { id: string; x: number; y: number; h: number; vx: number; vy: number; tSec: number; seen: number; role: string; box: FrameDetection["bbox"]; shirt?: number[] };
+type Track = { id: string; x: number; y: number; h: number; vx: number; vy: number; tSec: number; seen: number; role: string; row: number; frame: number; hidden: number; box: FrameDetection["bbox"]; shirt?: number[] };
 
 type Linked = { labeled: AssociatedDetection[]; ambiguousCount: number; fragmentCount: number };
 
@@ -96,12 +105,12 @@ type Linked = { labeled: AssociatedDetection[]; ambiguousCount: number; fragment
  * a close call between two people ends both tracks: a break is honest, a swap is not.
  */
 function linkOnce(rows: FrameDetection[], options: LinkOptions): Linked {
-  const { maxGapSec = 1.6, margin = 0.03, reach = 1.3, aspect = ASPECT, sameScene = SAME_SCENE, shirts, shirtWeight = 0.15 } = options;
+  const { maxGapSec = 1.6, margin = 0.03, reach = 1.3, aspect = ASPECT, sameScene = SAME_SCENE, shirts, shirtWeight = 0.15, moves } = options;
   const frames = new Map<number, number[]>();
   rows.forEach((row, i) => { const list = frames.get(row.frameIndex) ?? []; list.push(i); frames.set(row.frameIndex, list); });
   const labeled: AssociatedDetection[] = new Array(rows.length);
   let tracks: Track[] = [], next = 1, ambiguousCount = 0, fragmentCount = 0;
-  let previous: Person[] = [], lastSec = 0, lastStep: CameraStep | undefined, first = true;
+  let previous: Person[] = [], lastSec = 0, lastStep: CameraStep | undefined, first = true, lastFrame = -1;
   for (const frameIndex of [...frames.keys()].sort((a, b) => a - b)) {
     const index = frames.get(frameIndex)!;
     const people = index.map((i) => person(rows[i]!.bbox, aspect));
@@ -110,7 +119,7 @@ function linkOnce(rows: FrameDetection[], options: LinkOptions): Linked {
     const few = !options.camera && Math.min(previous.length, people.length) < CROWD;
     if (!first) {
       const found = options.camera?.get(frameIndex) ?? (few ? STILL : cameraFromPeople(previous, people, lastStep));
-      const step = found && (few || found.support >= sameScene) && !options.cuts?.has(frameIndex) && dt <= MAX_STEP_SEC ? found : null;
+      const step = found && (few || found.support >= sameScene || stillWatching(rows, moves, frames.get(lastFrame), index, aspect)) && !options.cuts?.has(frameIndex) && dt <= MAX_STEP_SEC ? found : null;
       if (!step) tracks = [];
       else for (const t of tracks) {
         const at = move(step, t);
@@ -119,6 +128,7 @@ function linkOnce(rows: FrameDetection[], options: LinkOptions): Linked {
       lastStep = step ? { ...step, dx: step.dx * 0.7, dy: step.dy * 0.7, zoom: 1 } : undefined;
     }
     tracks = tracks.filter((t) => tSec - t.tSec <= maxGapSec);
+    const covered = index.map((i) => (moves ? cover(rows[i]!.bbox, index.filter((k) => k !== i).map((k) => rows[k]!.bbox)) : 0));
     const none = 1 + shirtWeight; // the price of leaving somebody unpaired
     const cost = tracks.map((t) => people.map((p, j) => {
       const row = rows[index[j]!]!;
@@ -127,10 +137,19 @@ function linkOnce(rows: FrameDetection[], options: LinkOptions): Linked {
       const gap = tSec - t.tSec, carry = t.seen > 1 ? Math.min(gap, 0.75) * 0.75 : 0;
       const away = Math.hypot(p.x - t.x - t.vx * carry, p.y - t.y - t.vy * carry) / t.h;
       const allowed = reach * (0.45 + 1.1 * Math.min(gap, 1)) * (t.seen > 1 ? 1 : 1.25);
-      const miss = (away / allowed) ** 2;
+      let miss = (away / allowed) ** 2;
+      const watched = moves && t.frame === lastFrame ? watchedMiss(t.box, moves[t.row]?.to, row.bbox, moves[index[j]!]?.from, aspect) : undefined;
+      // Pixels jump to whoever walks in front, so they decide alone only for somebody standing clear.
+      if (watched !== undefined) { const clear = 1 - Math.max(t.hidden, covered[j]!); miss = clear > 1 - CLEAR ? watched : (watched + miss) / 2; }
       // A shirt may choose between two people but never rule somebody out: one small, shaded picture is a poor witness.
       return miss < 1 ? miss + shirtWeight * shirtDifference(t.shirt, shirts?.[index[j]!]) : Infinity;
     }));
+    // Two people standing clear whose pixels lead to each other, and to nobody else, are settled first.
+    if (moves) for (const [i, j] of certain(tracks.map((t) => (t.frame === lastFrame && t.hidden < CLEAR ? { box: t.box, to: moves[t.row]?.to } : undefined)), index.map((i, j) => (covered[j]! < CLEAR ? { box: rows[i]!.bbox, from: moves[i]?.from } : undefined)), aspect)) {
+      if (!Number.isFinite(cost[i]![j]!)) continue;
+      cost.forEach((line, k) => { if (k !== i) line[j] = Infinity; });
+      cost[i] = cost[i]!.map((c, k) => (k === j ? 0 : Infinity));
+    }
     const pick = assign(cost, none);
     const unsure = closeCalls(cost, pick, few ? 0.15 : margin, none);
     const kept: Track[] = [], taken = new Map<number, number>();
@@ -142,7 +161,7 @@ function linkOnce(rows: FrameDetection[], options: LinkOptions): Linked {
         const t = tracks[i]!, gap = Math.max(0.01, tSec - t.tSec), keep = t.seen > 1 ? 0.4 : 0;
         const limit = 5 * p.h; // faster than anybody runs, in body heights a second
         t.vx = clamp(keep * t.vx + (1 - keep) * (p.x - t.x) / gap, limit); t.vy = clamp(keep * t.vy + (1 - keep) * (p.y - t.y) / gap, limit);
-        t.x = p.x; t.y = p.y; t.h = p.h; t.tSec = tSec; t.seen += 1; t.box = row.bbox; t.shirt = blend(t.shirt, shirts?.[index[j]!]);
+        t.x = p.x; t.y = p.y; t.h = p.h; t.tSec = tSec; t.seen += 1; t.box = row.bbox; t.row = index[j]!; t.frame = frameIndex; t.hidden = covered[j]!; t.shirt = blend(t.shirt, shirts?.[index[j]!]);
         kept.push(t);
         labeled[index[j]!] = { ...row, trackId: t.id, association: "CONTINUED" };
         return;
@@ -150,12 +169,12 @@ function linkOnce(rows: FrameDetection[], options: LinkOptions): Linked {
       const id = `sport-track-${next++}`;
       if (doubtful) ambiguousCount += 1;
       if (doubtful || !first) fragmentCount += 1;
-      kept.push({ id, x: p.x, y: p.y, h: p.h, vx: 0, vy: 0, tSec, seen: 1, role: row.role, box: row.bbox, shirt: blend(undefined, shirts?.[index[j]!]) });
+      kept.push({ id, x: p.x, y: p.y, h: p.h, vx: 0, vy: 0, tSec, seen: 1, role: row.role, row: index[j]!, frame: frameIndex, hidden: covered[j]!, box: row.bbox, shirt: blend(undefined, shirts?.[index[j]!]) });
       labeled[index[j]!] = { ...row, trackId: id, association: doubtful ? "AMBIGUOUS" : "NEW_FRAGMENT" };
     });
     // Somebody not seen for a moment may come back, unless their place was in doubt.
     tracks.forEach((t, i) => { if (pick[i]! < 0 && !unsure.tracks.has(i)) kept.push(t); });
-    tracks = kept; previous = people; lastSec = tSec; first = false;
+    tracks = kept; previous = people; lastSec = tSec; lastFrame = frameIndex; first = false;
   }
   return { labeled, ambiguousCount, fragmentCount };
 }
@@ -172,6 +191,7 @@ export function linkPeople(rows: FrameDetection[], options: LinkOptions = {}): L
   const turned = rows.map((row) => ({ ...row, frameIndex: last - row.frameIndex, tSec: end - row.tSec }));
   const backward = linkOnce(turned, {
     ...options,
+    moves: options.moves?.map((m) => m && { to: m.from, from: m.to }),
     cuts: options.cuts && new Set([...options.cuts].map((f) => last - f + 1)),
     camera: options.camera && new Map([...options.camera].map(([f, s]) => [last - f + 1, { zoom: 1 / s.zoom, dx: -s.dx / s.zoom, dy: -s.dy / s.zoom, support: s.support }])),
   });
@@ -201,6 +221,58 @@ export function shirtDifference(a: Shirt, b: Shirt) {
   return Math.min(1, (((a[0]! - b[0]!) * 0.6) ** 2 + (a[1]! - b[1]!) ** 2 + (a[2]! - b[2]!) ** 2) / 900);
 }
 function blend(old: number[] | undefined, seen: Shirt) { return !seen ? old : !old ? [...seen] : old.map((v, i) => v * 0.75 + seen[i]! * 0.25); }
+
+/** How the camera moved into each picture, or null where the scene changed. */
+export function cameraSteps(rows: Pick<FrameDetection, "frameIndex" | "tSec" | "bbox">[], aspect = ASPECT): Map<number, CameraStep | null> {
+  const frames = new Map<number, { tSec: number; people: Person[] }>();
+  for (const row of rows) {
+    const at = frames.get(row.frameIndex) ?? { tSec: row.tSec, people: [] };
+    at.people.push(person(row.bbox, aspect)); frames.set(row.frameIndex, at);
+  }
+  const out = new Map<number, CameraStep | null>();
+  let before: { tSec: number; people: Person[] } | undefined, last: CameraStep | undefined;
+  for (const [frame, now] of [...frames].sort((a, b) => a[0] - b[0])) {
+    const step = before && now.tSec - before.tSec <= MAX_STEP_SEC ? cameraFromPeople(before.people, now.people, last) : null;
+    const known = step && step.support >= SAME_SCENE ? step : null;
+    out.set(frame, known);
+    last = known ? { ...known, dx: known.dx * 0.7, dy: known.dy * 0.7, zoom: 1 } : undefined;
+    before = now;
+  }
+  return out;
+}
+
+/** Largest share of a box that somebody else's box covers. */
+function cover(box: FrameDetection["bbox"], others: FrameDetection["bbox"][]) {
+  const area = Math.max(1e-9, (box[2] - box[0]) * (box[3] - box[1]));
+  return others.reduce((most, o) => Math.max(most, (Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1]))) / area), 0);
+}
+/** How far apart, 0 to 1 and over, the followed pixels say two boxes are. Undefined when neither could be followed. */
+function watchedMiss(a: FrameDetection["bbox"], to: Move["to"], b: FrameDetection["bbox"], from: Move["from"], aspect: number) {
+  if (!to && !from) return undefined;
+  const h = (a[3] - a[1] + b[3] - b[1]) / 2, dx = (b[0] + b[2] - a[0] - a[2]) / 2, dy = (b[1] + b[3] - a[1] - a[3]) / 2;
+  const off = (m: readonly [number, number], sign: number) => Math.hypot((dx - sign * m[0]) * aspect, dy - sign * m[1]) / h;
+  const misses = [...(to ? [off(to, 1)] : []), ...(from ? [off(from, -1)] : [])];
+  return (misses.reduce((sum, m) => sum + m, 0) / misses.length / WATCHED) ** 2;
+}
+function certain(before: ({ box: FrameDetection["bbox"]; to: Move["to"] } | undefined)[], now: ({ box: FrameDetection["bbox"]; from: Move["from"] } | undefined)[], aspect: number) {
+  const near = (from: FrameDetection["bbox"], m: readonly [number, number], list: ({ box: FrameDetection["bbox"] } | undefined)[]) => {
+    const all = list.flatMap((o, k) => (o ? [{ k, d: Math.hypot(((o.box[0] + o.box[2] - from[0] - from[2]) / 2 - m[0]) * aspect, (o.box[1] + o.box[3] - from[1] - from[3]) / 2 - m[1]) / (from[3] - from[1]) }] : [])).sort((a, b) => a.d - b.d);
+    return all[0] && all[0].d < 0.25 && (!all[1] || all[1].d > 0.5) ? all[0].k : -1;
+  };
+  const out: [number, number][] = [];
+  before.forEach((a, i) => {
+    if (!a?.to) return;
+    const j = near(a.box, a.to, now), b = j >= 0 ? now[j] : undefined;
+    if (b?.from && near(b.box, b.from, before) === i) out.push([i, j]);
+  });
+  return out;
+}
+/** Most people were followed to somebody in this picture: it is the same scene, whatever the camera did. */
+function stillWatching(rows: FrameDetection[], moves: LinkOptions["moves"], before: number[] | undefined, now: number[], aspect: number) {
+  if (!moves || !before || before.length < CROWD) return false;
+  const met = before.filter((i) => now.some((j) => moves[i]?.to && moves[j]?.from && watchedMiss(rows[i]!.bbox, moves[i]!.to, rows[j]!.bbox, moves[j]!.from, aspect)! < 0.5));
+  return met.length >= before.length / 2;
+}
 
 /** Everybody whose pairing is barely better than the next possibility. */
 function closeCalls(cost: number[][], pick: number[], margin: number, none: number) {

@@ -4,6 +4,7 @@ import path from "node:path";
 import { atomicJson, withLocalFileLock } from "./atomic-files";
 import { probeVideo, sampleTimes } from "./decode";
 import { closeFrameReader, readFrame } from "./frame-reader";
+import { closePixelFollower, settlePeople, watchPeople, type SampleMoves } from "./pixel-follower";
 import { mapDetectorFrame, type RawSportBox } from "./perception";
 import { processMatchVideo, type DetectBoxesFn, type ProcessMatchResult } from "./process";
 import { familyPath } from "./family";
@@ -23,6 +24,8 @@ export function forgetAnalysis(videoId:string){const file=jobPath(videoId);if(ex
 function key(video:string){return createHash("sha256").update(video).digest("hex");}
 function jobPath(video:string){return path.join(root(), key(video),"job.json");}
 function checkpointPath(job:Job,index:number){return path.join(root(),key(job.videoSourceId),job.id,`${index}.json`);}
+function movesPath(job:Job,index:number){return path.join(path.dirname(checkpointPath(job,index)),`${index}.moves.json`);}
+const peopleIn=(boxes:RawSportBox[])=>boxes.filter(x=>x.className!=="sports ball").map(x=>x.bbox as [number,number,number,number]);
 function load(file:string):Job|undefined{if(!existsSync(file))return undefined;return JSON.parse(readFileSync(file,"utf8"));}
 function view(job:Job):JobView{const{source,fingerprint,duration,baselineRunId,totalBoxes,lease,publishing,...safe}=job;return safe;}
 function currentSource(matchId:string,videoId:string){const video=getSportState().videoSources.find(row=>row.matchId===matchId&&row.id===videoId);if(!video?.storagePath)throw new Error("Match video not found");return video;}
@@ -91,9 +94,14 @@ export async function runAnalysisBatch(videoSourceId:string,detect:DetectBoxesFn
       }
       const next=update(row=>{if(fingerprint(source)!==job.fingerprint)throw new Error("Video changed during analysis");if((row.totalBoxes??0)+boxes.length>MAX_TOTAL_BOXES)throw new Error("Local analysis capacity exceeded; use shorter segments.");atomicJson(checkpoint,boxes);row.totalBoxes=(row.totalBoxes??0)+boxes.length;row.sampled=cursor+1;row.failures=0;row.lease={token,until:Date.now()+LEASE_MS};});
       if(!next)return getAnalysisJob(job.matchId,videoSourceId);
+      // Beside the detector: watch how these people moved since the last sample. Extra evidence only.
+      if(!extract&&job.trackingMode!=="motion-review"&&job.everySec<=.5)watchPeople({source,version:job.fingerprint,step:job.everySec,index:cursor,boxes:peopleIn(boxes),
+        earlier:cursor>0?peopleIn(JSON.parse(readFileSync(checkpointPath(job,cursor-1),"utf8"))):undefined,
+        save:(index,moves)=>{if(existsSync(checkpointPath(job,index)))atomicJson(movesPath(job,index),moves);}});
     }
+    await settlePeople(cursor===job.total?0:batchSize);
     if(cursor===job.total){
-      closeFrameReader();
+      closeFrameReader();closePixelFollower();
       // Final publication is guarded by the job lock. Pause/cancel must win before publication or observe COMPLETE.
       return await withLocalFileLock(file,()=>{
         const row=load(file);if(!row||row.id!==job.id||row.lease?.token!==token||row.status!=="RUNNING")return Promise.resolve(row?view(row):undefined);
@@ -101,8 +109,9 @@ export async function runAnalysisBatch(videoSourceId:string,detect:DetectBoxesFn
         // Publication cannot be paused/cancelled once this flag is written. If the
         // process crashes, a new lease replays the same run id idempotently.
         row.publishing=true;write(file,row);
+        const moves=new Map<number,SampleMoves>();for(let i=0;i<times.length;i++)if(existsSync(movesPath(job,i)))moves.set(i,JSON.parse(readFileSync(movesPath(job,i),"utf8")));
         const frames=new Map<number,RawSportBox[]>();for(let i=0;i<times.length;i++)frames.set(Math.round(times[i]!*100),JSON.parse(readFileSync(checkpointPath(job,i),"utf8")));
-        return processMatchVideo(job.matchId,job.videoSourceId,async()=>({unavailable:"unexpected inference"}),{everySec:job.everySec,maxFrames:job.total,trackingMode:job.trackingMode,precomputed:{runId:job.id,frames,expectedSource:source,expectedRunId:job.baselineRunId}}).then(result=>{
+        return processMatchVideo(job.matchId,job.videoSourceId,async()=>({unavailable:"unexpected inference"}),{everySec:job.everySec,maxFrames:job.total,trackingMode:job.trackingMode,precomputed:{runId:job.id,frames,moves,expectedSource:source,expectedRunId:job.baselineRunId}}).then(result=>{
           const final=update(r=>{r.result=result;r.status=result.status==="COMPLETE_SAMPLE"?"COMPLETE":"FAILED";r.note=result.notes.join(" ");delete r.lease;delete r.publishing;});
           if(final?.status==="COMPLETE")rmSync(path.dirname(checkpointPath(job,0)),{recursive:true,force:true});
           return final?view(final):getAnalysisJob(job.matchId,videoSourceId);

@@ -1,6 +1,7 @@
 /** Run only on the same private host/volume as the web application. Never in a serverless request. */
 import { queuedVideos, runAnalysisBatch } from "./analysis-jobs";
 import { closeFrameReader } from "./frame-reader";
+import { closePixelFollower } from "./pixel-follower";
 import { logAccess } from "./access-log";
 import { familyIds, retentionDays } from "./accounts";
 import { inFamily, OWNER } from "./family";
@@ -26,4 +27,4 @@ async function main(){
  if(!once&&!stopped&&!more)await new Promise(resolve=>setTimeout(resolve,2000));
  }while(!once&&!stopped);
 }
-main().catch(error=>{console.error(error instanceof Error?error.message:"Analysis worker failed");process.exitCode=1;}).finally(()=>{closeFrameReader();closeWorkerTransport();});
+main().catch(error=>{console.error(error instanceof Error?error.message:"Analysis worker failed");process.exitCode=1;}).finally(()=>{closeFrameReader();closePixelFollower();closeWorkerTransport();});

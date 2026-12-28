@@ -59,7 +59,7 @@ A follow stops at every camera cut or fade, because the model can otherwise carr
 
 Added December 28, 2026 (`sport-vigil/link-people.ts`). The old tracker joined boxes that overlapped. At two pictures a second most do not, because the camera and the players move too far. The new one reads the camera's pan and zoom from the people, pairs everybody at once, and keeps a join only when working forwards and backwards in time agree. A cut ends every track.
 
-Measured with the app's own detector on [SoccerTrack v2](https://github.com/AtomScott/SoccerTrack-v2) (CC BY 4.0, Scott et al.): four labelled minutes each of six university matches. Those cameras are fixed, so a window that pans and zooms like a broadcast was cut from the wide picture. Settings were chosen on the training matches and committed before the test matches were scored, once.
+Measured with the app's own detector on [SoccerTrack v2](https://github.com/AtomScott/SoccerTrack-v2) (CC BY 4.0, Scott et al., [repackaged by TrackBench](https://huggingface.co/datasets/trackbench/soccertrack_v2)): four labelled minutes each of six university matches. Those cameras are fixed, so a window that pans and zooms like a broadcast was cut from the wide picture. Settings were chosen on the training matches and committed before the test matches were scored, once.
 
 | | Matches | Players found | Kept from one picture to the next: before, now | Joins to the wrong person: before, now |
 | --- | --- | --- | --- | --- |
@@ -70,6 +70,23 @@ Measured with the app's own detector on [SoccerTrack v2](https://github.com/Atom
 This is not whole-match identity. On the test matches a player's four minutes are still in many pieces: the identity score (IDF1) is 12-13%, up from 2%. In three broadcast videos a typical unbroken stretch is 2 to 2.5 seconds, and nobody was carried over the two cuts checked. The simulated camera never cuts and has no motion blur. Joining pieces across a cut needs shirt numbers or a person.
 
 Choosing the match ball when several are found was tried and left out: on 24 pictures labelled without seeing its answer, it was right in 17.
+
+### Watching the pixels between samples
+
+Added later on December 28, 2026 (`scripts/pixel-follower.py`). While the detector works, a second program looks at 12 pictures a second and follows small patches of each player's shirt from one sample to the next. The tracker trusts it fully only for somebody standing clear, because pixels jump to whoever walks in front. If it stops or cannot vouch for a picture, the tracker works as above.
+
+Measured with the standard scores (IoU 0.5, IDF1 as in TrackEval), which count overlapping players more fairly than the table above. **These matches were used for tuning or validation. It has not yet been scored on held-back matches.**
+
+| | Kept from one picture to the next | Swapped with another player | IDF1 | Boxes in a track that is mostly somebody else's |
+| --- | --- | --- | --- | --- |
+| Training (three matches), without | 87-90% | 0.4-0.8% | 15-18% | 0.8-1.2% |
+| Training, with | 92% | 0.7-0.9% | 18-20% | 3.7-5.4% |
+| Validation, without | 79% | 1.0% | 11% | 1.1% |
+| Validation, with | 90% | 1.5% | 17% | 5.5% |
+
+Tracks are longer, so one swap now spoils more of a track: the last column got worse. On two minutes of England v Ghana the app took 119 seconds instead of 112, used up to 1.3 GB instead of 0.8, and the typical unbroken stretch went from 3.5 to 4.5 seconds. The people and balls found did not change.
+
+Tried and left out: joining broken pieces afterwards by path and shirt colour. IDF1 rose about 4 points, but more players were mixed together.
 
 ## Speed
 
