@@ -119,7 +119,7 @@ The detector also uses about 2.3 GB of graphics memory. Other work ran on the Ma
 
 ## Player gallery
 
-December 28, 2026. After a match is analysed, the app sorts everybody into groups of pictures. A parent picks their player, then answers yes or no to more groups. Only a yes counts. It reads no shirt numbers and no faces. Turn it on with `python3 scripts/setup-player-gallery.py FOLDER`, off with `--off`.
+December 28, 2026. After a match is analysed, the app sorts everybody into groups of pictures. A parent picks their player, then taps them again at moments where they are missing. Only a yes counts. The first tables below are from the earlier version, which asked yes or no about one group at a time; the current one is under "Failure analysis". It reads no shirt numbers and no faces. Turn it on with `python3 scripts/setup-player-gallery.py FOLDER`, off with `--off`.
 
 ### Can looks alone tell people apart?
 
@@ -146,7 +146,7 @@ Each training match was scored by a model trained on the other two. The validati
 
 - "Before" is the tracker without the pixel follower. It gives cleaner pieces (about 1% mixed, against 4-8%), which matters more here than long ones.
 - Joining more boldly reached IDF1 47-65 on the training matches, but put 9-21% of boxes in somebody else's group. That is not used.
-- Perfect joining of the longer tracks would give 75-85: people missed, found twice or already mixed inside a track set the limit. A 90 target needs those fixed too.
+- Corrected: an earlier version of this page said that perfect joining would stop at 75-85. That was for the longer tracks, which the app does not join. For the short tracks it does join, see "Failure analysis".
 - The answers were simulated from the labels, so this parent never makes a mistake. Real ones will.
 - The validation match was looked at twice. The second look came with one change (steadying the ground with the longer tracks), made after seeing why it was weak: 43% became 51% after 10 answers. The official test matches have not been scored with this.
 - Pictures of people were matched to boxes through the labels, so boxes that hold nobody had no looks. In the app they do.
@@ -164,7 +164,75 @@ December 28, 2026. Scored once with the committed settings, after everything abo
 | 128058 | 89.6% | 1.54% | 15.9 | 4.8% | 21.3 | 25 / 53 / 61 / 71% | 2.3% |
 | 132877 | 95.6% | 0.57% | 21.4 | 6.7% | 45.5 | 54 / 83 / 89 / 90% | 2.7% |
 
+## Failure analysis
+
+December 28, 2026. Where identity and the ball go wrong, and what changed.
+
+### What limits identity
+
+- **Joining, not finding.** If the short tracks were joined perfectly, IDF1 would be 80-90, or 92-95 when boxes on people the dataset does not label are left out. So 90 is possible in principle.
+- **Unlabelled people.** 9-26% of all boxes are on referees, linesmen, coaches or the bench, whom the dataset does not label. The standard score counts them as mistakes. Both scores are given below. The second leaves out only boxes that touch no labelled player.
+- **People close together.** A track breaks in 4-5% of half-seconds when a player stands clear (12.5% in 117093), 16-28% when partly hidden and 44-56% when mostly hidden. Clear players are missed in 0.3-1.3% of pictures, mostly hidden ones in 18-21%.
+
+### What changed
+
+1. **Four pictures a second for following people**, against two. Mixed-up tracks fell from 1.2% to 0.5% (118577) and from 1.1% to 0.7% (117093).
+2. **Elimination.** Somebody can be only one of the people in a picture, so a join must beat everybody else there, both ways.
+3. **Tap your player.** The app picks the moment where a tap would help most, and shows up to nine people who were there. After a tap it also shows what clearly belongs to the same person. The parent takes out what is wrong and confirms once.
+
+A learned version of the looks was tried too. It gained little and is not used.
+
+### Official test matches, scored once
+
+128057 and 132831 are the dataset's test list. The code was committed first (`38eac15`). Four minutes each.
+
+| Match | Version | IDF1, standard / unlabelled people left out | Mixed | Found after 0 / 1 / 2 / 3 / 5 / 10 questions | Somebody else's, after 3 |
+| --- | --- | --- | --- | --- | --- |
+| 128057 | Before | 23.9 / 27.9 | 3.0% | 29 / 40 / 46 / 51 / 58 / 67% | 1.6% |
+| 128057 | Now | 42.9 / 50.1 | 2.4% | 55 / 66 / 71 / 76 / 81 / 84% | 2.8-3.2% |
+| 132831 | Before | 17.5 / 20.7 | 1.8% | 21 / 30 / 35 / 40 / 49 / 62% | 3.4% |
+| 132831 | Now | 31.1 / 36.8 | 0.8% | 43 / 57 / 71 / 78 / 85 / 90% | 0.6% |
+
+- In 128057 slightly more of the found film is somebody else's than before.
+- The parent is simulated and makes no mistakes. The lower figure for "somebody else's" is a parent who takes out wrong additions, the higher one a parent who accepts everything.
+- One question is now two presses or more: the tap and the check.
+- Do not tune on these two matches from here on.
+
+### Development matches
+
+Joiner trained on the other six each time. The join and tap settings were chosen on 118577 and 117093. These use two pictures a second unless noted.
+
+| Match | IDF1, standard / unlabelled left out | Found after 0 / 1 / 2 / 3 / 5 / 10 questions | Somebody else's, after 3 |
+| --- | --- | --- | --- |
+| 118575 | 37.0 / 38.9 | 46 / 61 / 73 / 79 / 84 / 88% | 1.4% |
+| 118576 | 33.2 / 36.3 | 37 / 47 / 53 / 58 / 64 / 75% | 2.3% |
+| 118577 | 29.4 / 32.9 | 34 / 51 / 60 / 64 / 72 / 78% | 1.5% |
+| 118577, four pictures a second | 30.5 / 34.2 | 39 / 57 / 67 / 72 / 78 / 84% | 1.3% |
+| 118578 | 25.8 / 27.8 | 29 / 44 / 57 / 63 / 76 / 86% | 1.7% |
+| 117093 | 19.9 / 23.4 | 27 / 36 / 42 / 49 / 57 / 67% | 1.7% |
+| 117093, four pictures a second | 22.8 / 26.8 | 31 / 47 / 56 / 61 / 71 / 80% | 3.4% |
+| 128058 | 24.7 / 28.5 | 30 / 44 / 52 / 57 / 64 / 75% | 3.3% |
+| 132877 | 47.2 / 54.7 | 61 / 79 / 87 / 90 / 91 / 92% | 1.5% |
+
+### The ball
+
+The right ball is among the detector's candidates in 97% of pictures. It is lost because a sock, a line or a head scores higher. The app now looks at two levels of close-up and averages the scores. The cut was chosen on 98 validation pictures to give the same number of false balls there, then used once on the 396 test pictures of an unseen amateur match:
+
+| | Found | Right when it says ball | False balls per picture |
+| --- | --- | --- | --- |
+| One level | 55.7% | 56.5% | 0.24 |
+| Two levels | 56.2% | 83.1% | 0.06 |
+
+It finds no more balls; it is wrong far less often. A third, closer level did not help on validation. Choosing the ball by its movement over several pictures is the likely next step, and needs labelled video, which is not available here yet.
+
+### Cost
+
+On two minutes of 1080p video, alone on an M3 Pro, analysis took 198 seconds and sorting 75. Extrapolated, 90 minutes would take a little over three hours in total; that has not been run. To go back: `python3 scripts/setup-detector.py --ball-average 0` for the ball, `VIGIL2_LOOKS_BETWEEN=off` in `.env.pilot` for the extra pictures.
+
 ## 90 minutes, and recovery
+
+Measured before the changes in "Failure analysis", which make it slower.
+
 
 December 28, 2026, M3 Pro with 18 GB, plugged in. The file is one ten-minute broadcast repeated nine times, so it tests time and memory, not accuracy over a real match.
 

@@ -8,9 +8,9 @@ Status on December 28, 2026, branch `production-readiness`.
 | Gate | State | Evidence or what is missing |
 | --- | --- | --- |
 | Find players in the picture | Pass on test pictures | 96.7% found on 124 broadcast pictures ([benchmark](DETECTOR-BENCHMARK.md)). Not measured on children. |
-| Find the ball | Not good enough to count plays | 55.7% found in one unseen amateur match, 1 wrong ball per 4 pictures. |
-| Keep everybody's identity | Short term passes, whole match does not | On three matches never opened before: 89.6-95.6% kept from one half-second to the next, 0.6-1.5% swapped. Over four minutes IDF1 is only 16-21, and 5-7% of boxes sit in somebody else's track ([benchmark](DETECTOR-BENCHMARK.md)). |
-| Find one player in the whole match | New, parent-confirmed, not enough yet | [Player gallery](DETECTOR-BENCHMARK.md#player-gallery): on three matches never opened before, 61-89% of a player's time found after 10 answers, 2-3% of it somebody else. Four-minute clips only; not measured on a full match or on children. |
+| Find the ball | Not good enough to count plays | 56% found in one unseen amateur match (target 95%). Right 83% of the time when it says ball, up from 57%. |
+| Keep everybody's identity | Short term passes, whole match does not | On three matches never opened before: 89.6-95.6% kept from one half-second to the next, 0.6-1.5% swapped. Over four minutes, without a parent, IDF1 is 31-43 on the two official test matches (target 90) ([benchmark](DETECTOR-BENCHMARK.md#failure-analysis)). |
+| Find one player in the whole match | Much better, parent-confirmed, not enough yet | On the two official test matches, scored once: 76-78% of a player's time found after 3 taps, 84-90% after 10, with 1-3% of it somebody else (target under 1%) ([benchmark](DETECTOR-BENCHMARK.md#failure-analysis)). Four-minute clips and a simulated parent; not measured on a full match or on children. |
 | Follow one player | Pass on short and looped clips | No drift in a looped 5-minute clip. Stops when the player is hidden and when the camera cuts (before December 27 it could carry on with the wrong player after a cut). No real full match yet. |
 | Find the player again after losing them | Works, person decides | The player was among the 12 pictures shown in 34 of 34 tries, on one clip. First choice in 13 of 34. |
 | Never name a player without a person | Pass | Nothing counts until someone confirms. Covered by tests. |
@@ -20,7 +20,7 @@ Status on December 28, 2026, branch `production-readiness`.
 | Separate families | Pass on this computer | 12 tests plus a two-family browser test. No outside security review. |
 | Delete, download, automatic deletion, activity log | Pass on this computer | Tested. Backups made outside the app are not covered. |
 | Works on a phone | Screen size only | Tested at 390 px in Chrome. Never on a real iPhone or Android phone. |
-| 90 minutes, start to finish | Speed and memory pass; accuracy not measured | A 90-minute file (one ten-minute broadcast nine times) finished in 101 minutes with every sample processed, 1.3 GB of memory plus 2.3 GB on the graphics chip. A real labelled full match is still missing. |
+| 90 minutes, start to finish | Memory passed on the previous version; accuracy not measured | Now estimated at a little over three hours, not yet run. Before the latest changes, a 90-minute file (one ten-minute broadcast nine times) finished in 101 minutes with every sample processed, 1.3 GB of memory plus 2.3 GB on the graphics chip. A real labelled full match is still missing. |
 | Children's privacy law and consent wording | **Blocked** | Needs a lawyer. |
 | Running online | **Blocked** | Needs a hosting account, a budget and the work listed below. |
 | All model licences cleared | **Blocked** | See licences. |
