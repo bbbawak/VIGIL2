@@ -1,3 +1,4 @@
+import { linkPeople } from "./link-people";
 import { localBallReview } from "./local-review";
 import { randomUUID } from "crypto";
 import { buildBallTrajectory } from "./ball";
@@ -155,7 +156,7 @@ export async function processMatchVideo(
   const gaps = buildBallTrajectory(newBalls).filter((point) => point.gap).length;
   if (gaps) notes.push(`${gaps} ball gap(s). Occluded locations were not filled in as observations.`);
 
-  const association = assignTrackIds(newPlayers, appearances,options?.trackingMode==="motion-review");
+  const association = assignTrackIds(newPlayers, appearances, options?.trackingMode === "motion-review" || Boolean(options?.experimentalAppearance), probe.width && probe.height ? probe.width / probe.height : undefined);
   if(options?.trackingMode==="motion-review")notes.push("Experimental motion-assisted tracklets: review only; no automatic identity confirmation.");
   for (const row of newPlayers) if (row.trackId) row.trackId = `${videoSourceId}:${row.trackId}`;
   if (association.ambiguousCount) {
@@ -198,21 +199,19 @@ export async function processMatchVideo(
   };
 }
 
-function assignTrackIds(players: PlayerDetection[], appearances: Map<string, TrackAppearance>, motionAware=false) {
+function assignTrackIds(players: PlayerDetection[], appearances: Map<string, TrackAppearance>, reviewMode: boolean, aspect?: number) {
   const missing = players.filter((row) => !row.trackId);
   if (!missing.length) return { ambiguousCount: 0, fragmentCount: 0 };
-  const associated = associatePlayerTracks(
-    missing.map((row) => ({
-      frameIndex: row.frameIndex,
-      tSec: row.tSec,
-      bbox: row.bbox,
-      confidence: row.confidence,
-      className: row.className,
-      role: row.role,
-      appearance: appearances.get(row.id),
-    })),
-    {motionAware},
-  );
+  const rows = missing.map((row) => ({
+    frameIndex: row.frameIndex, tSec: row.tSec, bbox: row.bbox, confidence: row.confidence,
+    className: row.className, role: row.role, appearance: appearances.get(row.id),
+  }));
+  if (!reviewMode) {
+    const linked = linkPeople(rows, { aspect });
+    linked.labeled.forEach((label, i) => { missing[i]!.trackId = label.trackId; });
+    return { ambiguousCount: linked.ambiguousCount, fragmentCount: linked.fragmentCount };
+  }
+  const associated = associatePlayerTracks(rows, { motionAware: true });
   const byFrame = new Map<number, PlayerDetection[]>();
   for (const row of missing) {
     const list = byFrame.get(row.frameIndex) ?? [];
