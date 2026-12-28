@@ -153,3 +153,23 @@ Each training match was scored by a model trained on the other two. The validati
 - Not measured: matches longer than four minutes, real camera cuts, substitutions, bibs, children, poor light, identical plain shirts, reference photos. The number of answers a 90-minute match needs is unknown and will be higher.
 
 On two minutes of England v Ghana, sorting took 54 seconds on the processor while another job ran. The pictures were checked by eye: seven of the eight largest groups looked like one person, one may mix two team-mates, and four of four follow-up questions were about the right person. A question takes one to two seconds.
+
+### Three matches never opened before
+
+December 28, 2026. Scored once with the committed settings, after everything above was frozen. They come from the dataset's training and validation lists, not its test list, but nothing here was built or tuned on them.
+
+| Match | Kept each half-second | Swapped | IDF1, tracker | Mixed, tracker | IDF1, gallery | Found after 0 / 5 / 10 / 20 answers | Somebody else's, after 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 118576 | 91.6% | 1.33% | 17.9 | 6.5% | 32.0 | 34 / 55 / 63 / 71% | 3.0% |
+| 128058 | 89.6% | 1.54% | 15.9 | 4.8% | 21.3 | 25 / 53 / 61 / 71% | 2.3% |
+| 132877 | 95.6% | 0.57% | 21.4 | 6.7% | 45.5 | 54 / 83 / 89 / 90% | 2.7% |
+
+## 90 minutes, and recovery
+
+December 28, 2026, M3 Pro with 18 GB, plugged in. The file is one ten-minute broadcast repeated nine times, so it tests time and memory, not accuracy over a real match.
+
+- **Time:** 101 minutes for 90 minutes of video, all 10,801 samples processed. Retries were not logged. Other tests ran on the computer during it, so this is on the slow side.
+- **Memory:** at most 1.26 GB in the programs, plus about 2.3 GB on the graphics chip, steady from start to end. The chip was about 90% busy.
+- **Recovery, two-minute clip:** the video reader, the detector and then the whole worker were killed during one run. It finished by itself. All 4,014 people and 266 balls were identical to an undisturbed run. Tracks differed slightly, 906 against 904, because the pixel follower starts again after a stop.
+- **Detector:** unchanged. 96.8% of players found, 97.5% of its boxes right (124 broadcast pictures). Ball 55.7% found, 55.7% right (396 pictures of one amateur match).
+- **Player gallery on the same file:** sorting 205,459 boxes took 12 minutes on the graphics chip, with up to 2.5 GB of memory. The next question took about a second.
