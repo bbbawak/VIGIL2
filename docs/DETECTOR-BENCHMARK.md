@@ -51,6 +51,10 @@ The limits were chosen on these pictures. The check costs about 9 ms and switche
 
 A ball box bigger than a fifth of the picture is refused, and one that sits on the same spot at the top or bottom edge for a minute is treated as a TV logo. Microphones beside the goal and spare balls are still found as balls.
 
+## Camera cuts while following a player
+
+A follow stops at every camera cut or fade, because the model can otherwise carry on with another player (seen twice in broadcast footage). Every frame is compared with the next at 25 a second. On about 11 minutes of cut-up highlights it caught every cut found by eye, including one that a first version missed; it was tuned on that footage, and no complete list of cuts exists. On two uncut phone clips it stopped wrongly once in 6 minutes, when someone blocked the view.
+
 ## Limits
 
 - Not tested on children, on a full match, or for players on amateur footage beyond earlier short clips.

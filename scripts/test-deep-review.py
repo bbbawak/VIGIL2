@@ -47,16 +47,23 @@ class ReaderTest(unittest.TestCase):
 class NewShot(unittest.TestCase):
     """Only a person may say who the player is after the camera cuts."""
     def setUp(self):
-        r = np.random.default_rng(3); wide = np.kron(r.integers(0, 60, (18, 48, 3)), np.ones((6, 6, 1)))+np.array([40, 110, 40])
-        self.wide = wide.astype(np.float32); self.other = np.kron(r.integers(0, 255, (9, 16, 3)), np.ones((6, 6, 1))).astype(np.float32)
-        self.a = self.wide[20:74, 60:156]
-    def test_a_cut_is_noticed(self): self.assertTrue(deep.new_shot(self.a, self.other))
-    def test_a_slow_fade_is_noticed_over_two_pictures(self):
-        self.assertTrue(deep.new_shot(self.a, self.a*.1+self.other*.9, fade=True))
-    def test_a_pan_a_light_change_and_a_small_head_are_not_cuts(self):
-        head = self.a.copy(); head[42:, 30:48] = 10
-        for b in (self.a, self.wide[24:78, 90:186], self.a*1.3, head):
-            self.assertFalse(deep.new_shot(self.a, b)); self.assertFalse(deep.new_shot(self.a, b, fade=True))
+        r = np.random.default_rng(3); self.wide = np.kron(r.integers(0, 200, (12, 40, 3)), np.ones((6, 6, 1))).astype(np.float32)
+        self.a = self.wide[10:46, 60:124]; self.other = np.kron(r.integers(0, 255, (6, 11, 3)), np.ones((6, 6, 1)))[:, :64].astype(np.float32)
+    def jumps(self, b, before=2.0, after=2.0):
+        d = float(np.abs(self.a-b).mean()); return deep.jump([before]*4+[d]+[after]*4, 4, self.a, b)
+    def test_a_cut_is_noticed(self): self.assertTrue(self.jumps(self.other))
+    def test_a_pan_a_light_change_and_steady_shaking_are_not_cuts(self):
+        self.assertFalse(self.jumps(self.wide[12:48, 72:136])); self.assertFalse(self.jumps(self.a*1.3)); self.assertFalse(self.jumps(self.other, before=200))
+    def test_a_slow_fade_is_noticed(self):
+        self.assertTrue(deep.faded(self.a, self.a*.1+self.other*.9)); self.assertFalse(deep.faded(self.a, self.wide[12:48, 72:136]))
+    def test_a_cut_in_a_real_video_is_reported_once_at_its_moment(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            v = Path(d)/"cut.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:r=30:d=2", "-f", "lavfi", "-i", "mandelbrot=s=320x180:r=30", "-filter_complex", "[1]trim=duration=2,setpts=PTS-STARTPTS[b];[0][b]concat=n=2:v=1", "-pix_fmt", "yuv420p", str(v)], check=True)
+            shots = deep.Shots(v, 0.5, 3)
+            try: self.assertEqual([t for t in np.arange(.5, 3.5, .25) if shots.changed(float(t))], [2.0])
+            finally: shots.close()
 
 class Setup(unittest.TestCase):
     def test_enable_keeps_existing_settings(self):

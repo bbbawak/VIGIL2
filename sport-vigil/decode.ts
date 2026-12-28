@@ -41,7 +41,27 @@ export function probeVideo(storagePath: string): {
   }
 }
 
+/**
+ * A video lasts until its last picture has been shown, so a moment just before the end can have no picture of its own.
+ * Then the picture on screen at that moment is the last one. Anywhere else a missing picture stays missing.
+ */
+function orLastPicture(storagePath: string, atSecond: number, read: (atSecond: number) => string | undefined): string | undefined {
+  const found = read(atSecond);
+  if (found) return found;
+  const end = probeVideo(storagePath).durationSec;
+  if (!end || atSecond < end - 0.25 || atSecond >= end) return undefined;
+  for (const back of [0.04, 0.08, 0.15, 0.25]) {
+    const last = atSecond > back ? read(atSecond - back) : undefined;
+    if (last) return last;
+  }
+  return undefined;
+}
+
 export function extractSportFrame(storagePath: string, atSecond: number): string | undefined {
+  return orLastPicture(storagePath, atSecond, (t) => sportFrameAt(storagePath, t));
+}
+
+function sportFrameAt(storagePath: string, atSecond: number): string | undefined {
   if (!existsSync(storagePath)) return undefined;
   const dir = sportFrameDir();
   mkdirSync(dir, { recursive: true });
@@ -61,6 +81,10 @@ export function extractSportFrame(storagePath: string, atSecond: number): string
 
 /** Worker-only extraction through a pipe: no leftover JPEGs of private matches. */
 export function extractJobFrame(storagePath: string, atSecond: number): string | undefined {
+  return orLastPicture(storagePath, atSecond, (t) => jobFrameAt(storagePath, t));
+}
+
+function jobFrameAt(storagePath: string, atSecond: number): string | undefined {
   try {
     const jpeg = execFileSync("ffmpeg", ["-v","error","-ss",String(atSecond),"-i",storagePath,"-frames:v","1","-f","image2pipe","-c:v","mjpeg","-q:v","3","pipe:1"], { timeout: 20000, maxBuffer: 16*1024*1024, stdio:["ignore","pipe","pipe"] });
     return jpeg.length ? `data:image/jpeg;base64,${jpeg.toString("base64")}` : undefined;
