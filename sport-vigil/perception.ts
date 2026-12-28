@@ -73,3 +73,18 @@ export function mapDetectorFrame(input: {
   }
   return { players, balls, ignored };
 }
+
+/**
+ * A TV logo stays on exactly the same spot along the top or bottom edge while the camera moves.
+ * Three or more sightings there, spread over a minute, are the logo and not a ball. Balls elsewhere are never touched.
+ */
+export function withoutLogos<T extends { tSec: number; bbox?: [number, number, number, number] }>(balls: T[]): T[] {
+  const spot = (row: T) => [(row.bbox![0] + row.bbox![2]) / 2, (row.bbox![1] + row.bbox![3]) / 2] as const;
+  const edge = balls.filter((row) => row.bbox && (row.bbox[3] < 0.12 || row.bbox[1] > 0.88));
+  const logos = new Set(edge.filter((row) => {
+    const [x, y] = spot(row);
+    const same = edge.filter((other) => { const [a, b] = spot(other); return Math.abs(a - x) < 0.004 && Math.abs(b - y) < 0.004; }).map((other) => other.tSec);
+    return new Set(same).size >= 3 && Math.max(...same) - Math.min(...same) >= 60;
+  }));
+  return balls.filter((row) => !logos.has(row));
+}

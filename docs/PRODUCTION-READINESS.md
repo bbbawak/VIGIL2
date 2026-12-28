@@ -9,7 +9,7 @@ Status on December 27, 2026, branch `production-readiness`.
 | --- | --- | --- |
 | Find players in the picture | Pass on test pictures | 96.7% found on 124 broadcast pictures ([benchmark](DETECTOR-BENCHMARK.md)). Not measured on children. |
 | Find the ball | Not good enough to count plays | 55.7% found in one unseen amateur match, 1 wrong ball per 4 pictures. |
-| Follow one player | Pass on short and looped clips | No drift in a looped 5-minute clip. Stops when the player is hidden. No real full match yet. |
+| Follow one player | Pass on short and looped clips | No drift in a looped 5-minute clip. Stops when the player is hidden and when the camera cuts (before December 27 it could carry on with the wrong player after a cut). No real full match yet. |
 | Find the player again after losing them | Works, person decides | The player was among the 12 pictures shown in 34 of 34 tries, on one clip. First choice in 13 of 34. |
 | Never name a player without a person | Pass | Nothing counts until someone confirms. Covered by tests. |
 | Suggest plays | Early | Suggests pass, lost ball, interception or touch near the ball. No accuracy figure: there is no labelled match to measure on. |

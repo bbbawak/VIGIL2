@@ -125,7 +125,7 @@ export function DeepReviewPanel({ deep, selected, seek, videoRef, player }: { de
           {job?.status === "COMPLETE" ? (
             <div role="status">
               <p>Box shown in {found.length} of {rows.length} samples, {job.startSec.toFixed(1)}s to {(found.at(-1)?.t ?? job.startSec).toFixed(1)}s.</p>
-              <p className="sport-meta">{stop != null ? `Stopped at ${stop.toFixed(1)}s because the player was hidden or the box jumped. Mark them again when they are clear to continue.` : "Watch it back to check the box stays on the right player, especially in crowds."}</p>
+              <p className="sport-meta">{stop != null ? `Stopped at ${stop.toFixed(1)}s because the camera cut, the player was hidden or the box jumped. Mark them again when they are clear to continue.` : "Watch it back to check the box stays on the right player, especially in crowds."}</p>
               <div className="sport-timeline">
                 <button type="button" className="sport-chip" onClick={() => seek(job.startSec)}>View start</button>
                 {stop != null ? <button type="button" className="sport-chip" onClick={() => seek(stop)}>View stop {stop.toFixed(1)}s</button> : null}

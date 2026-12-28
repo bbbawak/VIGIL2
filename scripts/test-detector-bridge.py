@@ -1,6 +1,9 @@
-import importlib.util, unittest
+import importlib.util, sys, unittest
 from pathlib import Path
 spec = importlib.util.spec_from_file_location("bridge", Path(__file__).with_name("detector-bridge.py")); b = importlib.util.module_from_spec(spec); spec.loader.exec_module(b)
+sys.path.insert(0, str(Path(__file__).parent))
+import numpy as np
+from PIL import Image
 W, H = 1920, 1080
 WHOLE = (0, 0, W, H)
 
@@ -24,5 +27,30 @@ class Merge(unittest.TestCase):
         self.assertFalse(b.cut_off((0, 100, 30, 200), (0, 0, 711, 584), W, H))
     def test_a_half_with_nothing_better_is_kept(self):
         self.assertEqual(len(b.merge([((300, 500, 340, 584), .9, (0, 0, 711, 584))], W, H)), 1)
+
+def ground(colour, top=300):
+    a = np.full((H, W, 3), (120, 40, 60), np.uint8); a[top:] = colour; return Image.fromarray(a)
+
+class OnPitch(unittest.TestCase):
+    player, far, guard, fan = ((900, 500, 940, 600), .9), ((900, 240, 920, 310), .9), ((900, 180, 920, 230), .9), ((100, 100, 140, 180), .8)
+    def test_people_beside_a_green_pitch_are_left_out_and_players_stay(self):
+        self.assertEqual(b.on_pitch(ground((70, 110, 45)), [self.player, self.far, self.guard, self.fan]), [self.player, self.far])
+    def test_everyone_stays_when_the_pitch_is_unclear(self):
+        people = [self.player, self.guard, self.fan]
+        for picture in (ground((112, 114, 70)), ground((70, 110, 45), 900), ground((40, 60, 150))):  # olive turf, a sliver, a blue floor
+            self.assertEqual(b.on_pitch(picture, people), people)
+    def test_a_player_in_front_of_others_leaves_no_hole(self):
+        a = np.array(ground((70, 110, 45))); a[500:900, 700:1100] = (200, 20, 20)
+        self.assertEqual(b.on_pitch(Image.fromarray(a), [((880, 600, 920, 700), .9)]), [((880, 600, 920, 700), .9)])
+
+class Balls(unittest.TestCase):
+    def test_a_head_is_not_a_ball(self):
+        import base64, io
+        out = io.BytesIO(); ground((70, 110, 45)).save(out, "PNG")
+        class Fake:
+            def __call__(self, image): return [], [((0, 0, 500, 700), .9), ((900, 500, 915, 515), .8)]
+            def views(self, image): return [0]
+        found = b.answer(Fake(), {"image_b64": base64.b64encode(out.getvalue()).decode()})["detections"]
+        self.assertEqual([d["confidence"] for d in found], [.8])
 
 if __name__ == "__main__": unittest.main()

@@ -2,7 +2,7 @@ import { localBallReview } from "./local-review";
 import { randomUUID } from "crypto";
 import { buildBallTrajectory } from "./ball";
 import { extractSportFrame, probeVideo, sampleTimes } from "./decode";
-import { mapDetectorFrame, type RawSportBox } from "./perception";
+import { mapDetectorFrame, withoutLogos, type RawSportBox } from "./perception";
 import { getSportState, mutateSport } from "./store";
 import { SAME_TRACK_MAX_GAP_SEC } from "./target-lock";
 import { torsoHistogram, type TrackAppearance } from "./track-appearance";
@@ -136,6 +136,7 @@ export async function processMatchVideo(
     }
   }
 
+  newBalls.splice(0, newBalls.length, ...withoutLogos(newBalls));
   if (failed || sampled === 0 || hasDependentEvidence()) return {
     matchId, videoSourceId, sampled, sampledThroughSec, requestedFrames: times.length,
     status: "NOT_PUBLISHED", playerDetections: 0, ballDetections: 0, tracks: 0, worker,

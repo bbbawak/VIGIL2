@@ -34,9 +34,22 @@ D-FINE small on the whole picture plus six close-ups, and a copy trained only fo
 | Balls found, unseen amateur match | 6.4% | 55.7% |
 | Wrong balls per picture | 0.03 | 0.25 |
 
-Player AP 0.804, ball AP 0.613. Without its own training the ball AP was 0.386. The ball is often missed when it is kicked and blurs. People at the edge of the pitch and some of the crowd are boxed too.
+Player AP 0.804, ball AP 0.613. Without its own training the ball AP was 0.386. The ball is often missed when it is kicked and blurs.
 
 Speed was 1.0 s per picture on low battery; it has not been measured on mains power.
+
+## People beside the pitch, and false balls
+
+Added December 27, 2026 (`scripts/pitch.py`). When the grass is clearly green, people whose feet are outside it are left out. On the same 124 pictures:
+
+| | Before | Now |
+| --- | --- | --- |
+| Labelled players, keepers and referees dropped by this check | - | 0 of 2,858 |
+| Boxes that match no labelled person (staff, photographers, fans, some real mistakes) | 1,296 | 649 |
+
+The limits were chosen on these pictures. The check costs about 9 ms and switches itself off when unsure: in 3 of the 124 pictures, and in all 99 checked pictures of the amateur match, whose floodlit turf looks olive. There everyone is still boxed. Staff and coaches standing on the grass are always kept.
+
+A ball box bigger than a fifth of the picture is refused, and one that sits on the same spot at the top or bottom edge for a minute is treated as a TV logo. Microphones beside the goal and spare balls are still found as balls.
 
 ## Limits
 

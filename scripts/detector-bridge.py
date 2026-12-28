@@ -10,6 +10,7 @@ MAX_LINE = 25 * 1024 * 1024
 SMALL = 1000        # a picture this small has no extra detail to zoom into
 PLAYER_MIN = 0.5    # score a player box needs; see docs/DETECTOR-BENCHMARK.md
 EDGE = 3            # pixels
+BALL_MAX = 0.2      # part of the picture; anything bigger is a head or a shirt
 
 
 def tiles(w, h, overlap=0.15):
@@ -72,10 +73,18 @@ class Detector:
             return read(self.players, self.person, player_min), read(self.ball, 0, self.ball_min if ball_min is None else ball_min) if self.ball else []
 
 
+def on_pitch(image, players):
+    """Leave out staff and fans beside the pitch. Keeps everyone when the pitch cannot be made out."""
+    import pitch
+    points = pitch.outline(image)
+    return players if points is None else [p for p in players if not pitch.beside(p[0], points, image.size)]
+
+
 def answer(detector, body):
     from PIL import Image
     image = Image.open(io.BytesIO(base64.b64decode(body["image_b64"].split(",")[-1]))).convert("RGB")
     players, balls = detector(image); w, h = image.size
+    players, balls = on_pitch(image, players), [b for b in balls if b[0][2] - b[0][0] <= BALL_MAX * w and b[0][3] - b[0][1] <= BALL_MAX * h]
     row = lambda name, box, score: {"className": name, "confidence": round(score, 3), "bbox": [round(box[0] / w, 5), round(box[1] / h, 5), round(box[2] / w, 5), round(box[3] / h, 5)]}
     most = max(1, min(int(body.get("max_det", 50)), 100))
     found = [row("sports ball", *b) for b in balls[:5]] + [row("person", *p) for p in players[:most]]
