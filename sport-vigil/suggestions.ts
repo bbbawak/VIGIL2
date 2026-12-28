@@ -31,14 +31,14 @@ function averageShirt(rows: (TrackAppearance | undefined)[]): TrackAppearance | 
 }
 
 /** One picture, in memory only: nothing about a private match is left on disk. */
-async function frameAt(video: string, tSec: number): Promise<Buffer | undefined> {
+export async function frameAt(video: string, tSec: number): Promise<Buffer | undefined> {
   try {
     const { stdout } = await run("ffmpeg", ["-v", "error", "-ss", String(tSec), "-i", video, "-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "pipe:1"], { encoding: "buffer", timeout: 20_000, maxBuffer: 16 * 1024 * 1024 });
     return stdout.length ? stdout : undefined;
   } catch { return undefined; }
 }
 
-async function cropOf(image: Buffer, box: Box): Promise<string | undefined> {
+export async function cropOf(image: Buffer, box: Box): Promise<string | undefined> {
   try {
     const { width = 0, height = 0 } = await sharp(image).metadata();
     const padX = (box[2] - box[0]) * 0.35, padY = (box[3] - box[1]) * 0.12;
@@ -49,7 +49,7 @@ async function cropOf(image: Buffer, box: Box): Promise<string | undefined> {
   } catch { return undefined; }
 }
 
-function sourceFor(matchId: string, videoSourceId: string, playerId: string) {
+export function sourceFor(matchId: string, videoSourceId: string, playerId: string) {
   const state = getSportState();
   const video = state.videoSources.find((row) => row.id === videoSourceId && row.matchId === matchId);
   if (!video?.storagePath) throw new Error("Match video not found");

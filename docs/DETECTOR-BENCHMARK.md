@@ -116,3 +116,40 @@ The detector also uses about 2.3 GB of graphics memory. Other work ran on the Ma
 | SAM 2.1 | Apache-2.0 | Yes |
 | OSNet weights trained on MSMT17 | Data set for research use | **Unresolved.** Replace or get permission before a commercial release. |
 | box2boxcam ball pictures | CC BY 4.0, Thibault Gillard | Yes, with credit |
+
+## Player gallery
+
+December 28, 2026. After a match is analysed, the app sorts everybody into groups of pictures. A parent picks their player, then answers yes or no to more groups. Only a yes counts. It reads no shirt numbers and no faces. Turn it on with `python3 scripts/setup-player-gallery.py FOLDER`, off with `--off`.
+
+### Can looks alone tell people apart?
+
+No. On labelled people about 37-44 pixels tall (three training matches, four-second pieces, team-mates only):
+
+| Evidence | Right person first | True matches found when 1% of wrong ones pass |
+| --- | --- | --- |
+| DINOv2 and shirt, shorts and sock colours | 46-57% | 5-8% |
+| The same, adapted to each match from its own tracks | 52-66% | 9-11% |
+| With place in the team's shape added (weights fitted on the other half of the same match) | 56-80% | 8-26% |
+
+So the app uses looks, place in the team and last known position together, and leaves the decision to a person.
+
+### Whole four-minute clips
+
+Each training match was scored by a model trained on the other two. The validation match (117093) was scored by a model trained on all three.
+
+| Match | IDF1 before | IDF1 after joining only what is clear | Found after 0 / 5 / 10 / 20 answers | Somebody else's, after 10 |
+| --- | --- | --- | --- | --- |
+| 118575 | 17.8 | 32.2 | 35 / 77 / 83 / 86% | 3.0% |
+| 118577 | 15.2 | 26.0 | 30 / 63 / 73 / 80% | 1.4% |
+| 118578 | 16.7 | 23.1 | 25 / 53 / 69 / 81% | 2.8% |
+| 117093 (validation) | 11.1 | 16.5 | 22 / 41 / 51 / 64% | 2.6% |
+
+- "Before" is the tracker without the pixel follower. It gives cleaner pieces (about 1% mixed, against 4-8%), which matters more here than long ones.
+- Joining more boldly reached IDF1 47-65 on the training matches, but put 9-21% of boxes in somebody else's group. That is not used.
+- Perfect joining of the longer tracks would give 75-85: people missed, found twice or already mixed inside a track set the limit. A 90 target needs those fixed too.
+- The answers were simulated from the labels, so this parent never makes a mistake. Real ones will.
+- The validation match was looked at twice. The second look came with one change (steadying the ground with the longer tracks), made after seeing why it was weak: 43% became 51% after 10 answers. The official test matches have not been scored with this.
+- Pictures of people were matched to boxes through the labels, so boxes that hold nobody had no looks. In the app they do.
+- Not measured: matches longer than four minutes, real camera cuts, substitutions, bibs, children, poor light, identical plain shirts, reference photos. The number of answers a 90-minute match needs is unknown and will be higher.
+
+On two minutes of England v Ghana, sorting took 54 seconds on the processor while another job ran. The pictures were checked by eye: seven of the eight largest groups looked like one person, one may mix two team-mates, and four of four follow-up questions were about the right person. A question takes one to two seconds.

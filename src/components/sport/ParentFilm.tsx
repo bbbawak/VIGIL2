@@ -13,6 +13,7 @@ import { smartFrame } from "@sport-vigil/smart-frame";
 import { TapToLock } from "./TapToLock";
 import { DeepReviewOverlay, DeepReviewPanel, useDeepReview } from "./DeepReview";
 import { PlaySuggestions } from "./PlaySuggestions";
+import { PlayerGallery } from "./PlayerGallery";
 import { QuickLog } from "./QuickLog";
 import type { CoachMeView, PassportView, PlayerGameView, SportSnapshot } from "./types";
 import { uploadResumable } from "./resumable-client";
@@ -237,10 +238,11 @@ export function ParentFilm() {
     <QuickLog key={scopeKey} snapshot={snapshot} matchId={activeMatchId} playerId={player.id}
       teamId={matches.find((row) => row.id === activeMatchId)?.teams[0]?.teamId} videoRef={videoRef} busy={busy} act={act} seek={seek} />
   ) : null;
-  const followPanel = player && video ? (
+  const followPanel = player && video ? (<>
+    <PlayerGallery key={scopeKey} matchId={activeMatchId} videoSourceId={video.id} playerId={player.id} name={name} seek={seek} onSaved={() => act({ action: "ensure" })} />
     <DeepReviewPanel deep={deep} seek={seek} videoRef={videoRef}
       player={{ playerId: player.id, name, time, saved: follows, analyzed: detections.length > 0, durationSec: duration, onSaved: () => act({ action: "ensure" }) }} />
-  ) : null;
+  </>) : null;
   const reelUrl = reel?.status === "ready" ? `/api/sport/reel/${reel.id}` : "";
 
   return (

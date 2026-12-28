@@ -10,6 +10,7 @@ Status on December 28, 2026, branch `production-readiness`.
 | Find players in the picture | Pass on test pictures | 96.7% found on 124 broadcast pictures ([benchmark](DETECTOR-BENCHMARK.md)). Not measured on children. |
 | Find the ball | Not good enough to count plays | 55.7% found in one unseen amateur match, 1 wrong ball per 4 pictures. |
 | Keep everybody's identity | Much better, not enough | 85% kept from one half-second to the next on two held-back matches, 1.2-1.5% of joins wrong. Whole-match identity is far off: tracks break at every cut and in crowds. |
+| Find one player in the whole match | New, parent-confirmed, not enough yet | [Player gallery](DETECTOR-BENCHMARK.md#player-gallery): after 10 answers, 51% of a player's time found on the validation match and 69-83% on training matches, 1-3% of it somebody else. Four-minute clips only; not measured on a full match or on children. |
 | Follow one player | Pass on short and looped clips | No drift in a looped 5-minute clip. Stops when the player is hidden and when the camera cuts (before December 27 it could carry on with the wrong player after a cut). No real full match yet. |
 | Find the player again after losing them | Works, person decides | The player was among the 12 pictures shown in 34 of 34 tries, on one clip. First choice in 13 of 34. |
 | Never name a player without a person | Pass | Nothing counts until someone confirms. Covered by tests. |
@@ -49,6 +50,8 @@ Status on December 28, 2026, branch `production-readiness`.
 | D-FINE | Apache-2.0 | Yes | Fine. Get advice on training-data terms. |
 | SAM 2.1 | Apache-2.0 | Yes | Fine |
 | Ball training pictures (box2boxcam, Thibault Gillard) | CC BY 4.0 | Yes | Fine, with credit |
+| DINOv2 small (Meta) | Apache-2.0 | Only with the player gallery on | Fine. Get advice on training-data terms. |
+| Player joiner, trained here on SoccerTrack v2 (Atom Scott and others) | CC BY 4.0 data | Only with the player gallery on | Fine, with credit |
 | Ultralytics YOLO | AGPL-3.0 | No. Removed from this branch on December 27, 2026. | Still in Git history and on `main`. Ask the lawyer about both. |
 | OSNet weights (MSMT17) | Research data | No. Removed with it. | Do not ship. |
 | FFmpeg | GPL in the tested build | Yes, as a separate program | Choose the build you distribute with the lawyer. |

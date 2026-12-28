@@ -13,6 +13,7 @@
     "verify:devices": "python3 scripts/test-device.py",
     "test:deep-review": "data/runtime-venv/bin/python scripts/test-deep-review.py",
     "test:pixels": "data/runtime-venv/bin/python scripts/test-follow-pixels.py",
+    "test:gallery": "data/runtime-venv/bin/python scripts/test-player-groups.py",
     "audit:licences": "data/runtime-venv/bin/python scripts/licence-audit.py"
   },
   "dependencies": {

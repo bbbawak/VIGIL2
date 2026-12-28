@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, rmSync } from "node:f
 import path from "node:path";
 import { forgetAnalysis } from "./analysis-jobs";
 import { forgetDeepReview } from "./deep-review";
+import { forgetGallery } from "./player-gallery";
 import { getSportState, mutateSport } from "./store";
 import type { SportState } from "./types";
 import { sportUploadDir } from "./uploads";
@@ -39,7 +40,7 @@ export function deleteMatch(matchId: string) {
   const before = getSportState();
   if (!before.matches.some((row) => row.id === matchId)) throw new Error("Match not found.");
   const videos = before.videoSources.filter((row) => row.matchId === matchId);
-  for (const video of videos) { forgetAnalysis(video.id); forgetDeepReview(video.id); }
+  for (const video of videos) { forgetAnalysis(video.id); forgetDeepReview(video.id); forgetGallery(video.id); }
   const files = mutateSport((state) => {
     const out = [...state.videoSources.filter((row) => row.matchId === matchId).map((row) => row.storagePath), ...state.reels.filter((row) => row.matchId === matchId).map((row) => row.outputPath)];
     dropRows(state, (row) => row.matchId === matchId);
