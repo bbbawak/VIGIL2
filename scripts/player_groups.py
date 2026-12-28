@@ -7,7 +7,9 @@ import json
 from pathlib import Path
 import numpy as np
 
-JOIN_ABOVE = 2.0    # chosen on three training matches, before the validation match was scored
+JOIN_ABOVE = 0.0    # both chosen on two development matches, before the other five were scored
+BEAT_RIVALS = 2.0   # how clearly a join must beat every other person seen at the same time
+SURE = 3.0          # the same, for adding to somebody a parent picked
 WINDOW = 480        # samples joined without asking: four minutes, the longest stretch this was ever measured on
 LEAST = 2           # somebody seen once is not worth a question
 FAR = 480
@@ -117,33 +119,63 @@ class Groups:
         for v in (self.look, self.team, self.n, self.seen, self.kit): v[i] += v[j]; v[j] = 0
 
 
-def join(groups, joiner, above=JOIN_ABOVE, window=WINDOW):
-    """Joins only what is clear, only inside a window, and never two people seen in one picture."""
+def join(groups, joiner, above=JOIN_ABOVE, margin=BEAT_RIVALS, window=WINDOW, rounds=12):
+    """Joins by elimination. Somebody can be only one of the people in a picture, so a join has to beat all of them, both ways.
+    Only inside a window, and never two people seen in one picture."""
     start = np.full(groups.size, groups.length); np.minimum.at(start, groups.group, groups.frame); live = groups.n >= LEAST
     for w in range(0, groups.length, window):
         ids = np.where(live & (start >= w) & (start < w + window))[0]; n = len(ids)
         if n < 2: continue
         inside = np.isin(groups.group, ids); part = Groups.__new__(Groups); part.__dict__ = dict(groups.__dict__, frame=groups.frame[inside], ground=groups.ground[inside], shot=groups.shot[inside], group=groups.group[inside])
-        def score(a, rest): x, clash = part.compare(ids[a], ids[rest]); return np.where(clash, -9., joiner(x))
-        q = np.full((n, n), -9.); alive = np.ones(n, bool)
-        for a in range(n - 1): rest = np.arange(a + 1, n); q[a, rest] = q[rest, a] = score(a, rest)
-        while True:
-            a, b = divmod(int(q.argmax()), n)
-            if q[a, b] < above: break
-            if part.n[ids[b]] > part.n[ids[a]]: a, b = b, a
-            part.merge(ids[a], ids[b]); groups.group[groups.group == ids[b]] = ids[a]; alive[b] = False; q[b] = q[:, b] = q[a] = q[:, a] = -9
-            rest = np.where(alive)[0]; rest = rest[rest != a]
-            if len(rest): q[a, rest] = q[rest, a] = score(a, rest)
+        q, together, alive, changed = np.full((n, n), -9.), np.zeros((n, n), bool), np.ones(n, bool), np.ones(n, bool)
+        for _ in range(rounds):
+            for a in np.where(changed & alive)[0]:
+                rest = np.where(alive)[0]; rest = rest[rest != a]
+                if not len(rest): break
+                x, clash = part.compare(ids[a], ids[rest]); q[a, rest] = q[rest, a] = np.where(clash, -9., joiner(x)); together[a, rest] = together[rest, a] = clash
+            changed[:] = False; first, second = np.where(np.triu(q >= above, 1))
+            rival = lambda i, j: q[i][together[j]].max(initial=-9.)
+            lead = np.array([q[i, j] - max(rival(i, j), rival(j, i)) for i, j in zip(first, second)]); clear = np.where(lead >= margin)[0]
+            if not len(clear): break
+            used = set()
+            for k in clear[np.argsort(-(lead + q[first, second])[clear], kind="stable")]:
+                a, b = first[k], second[k]
+                if a in used or b in used: continue
+                used |= {a, b}
+                if part.n[ids[b]] > part.n[ids[a]]: a, b = b, a
+                part.merge(ids[a], ids[b]); groups.group[groups.group == ids[b]] = ids[a]; alive[b], changed[a] = False, True; q[b] = q[:, b] = -9; together[b] = together[:, b] = False
     return groups
 
 
-def next_question(groups, joiner, mine, no, busy=(), show=1):
-    """The groups most worth asking about for one person: likely them, and long. Never one seen at the same time as them."""
-    if not len(mine): return []
+def surely(groups, joiner, mine, no, busy=(), most=11):
+    """Groups that beat everybody seen at the same time as them for being this person. For a parent to check, not to count."""
+    first, *rest = mine; out = []
+    for j in rest: groups.merge(first, j)
+    taken = np.zeros(groups.length, bool); taken[np.asarray(busy, int)] = True; blocked = np.bincount(groups.group, taken[groups.frame], groups.size) > 0
+    while len(out) < most:
+        others = np.where((groups.n >= LEAST) & ~blocked)[0]; others = others[~np.isin(others, [first, *no])]; found = None
+        if not len(others): break
+        x, clash = groups.compare(first, others); score = np.full(groups.size, -9.); score[others] = np.where(clash, -9., joiner(x))
+        for j in np.argsort(-score, kind="stable")[:12]:
+            if score[j] < JOIN_ABOVE: break
+            rivals = np.unique(groups.group[np.isin(groups.frame, groups.frame[groups.group == j])]); rivals = rivals[rivals != j]
+            if score[j] - score[rivals].max(initial=-9.) >= SURE: found = int(j); break
+        if found is None: break
+        groups.merge(first, found); out.append(found)
+    return out
+
+
+def next_tap(groups, joiner, mine, no, quiet=(), busy=(), show=9):
+    """The moment most worth asking about, and the likeliest people in that picture. Nobody seen at the same time as the player is offered.
+    `quiet`: people the parent was not sure about. They may still be shown, but are no reason to ask."""
+    if not len(mine): return None, []
     first, *rest = mine
     for j in rest: groups.merge(first, j)
-    others = np.where(groups.n >= LEAST)[0]; others = others[~np.isin(others, list(mine) + list(no))]
-    if len(busy): others = others[np.bincount(groups.group, np.isin(groups.frame, busy), groups.size)[others] == 0]
-    if not len(others): return []
-    x, clash = groups.compare(first, others); chance = 1 / (1 + np.exp(-joiner(x))); worth = np.where(clash, -1, chance * groups.n[others]); best = np.argsort(-worth, kind="stable")[:show]
-    return [(int(others[k]), float(chance[k])) for k in best if worth[k] > 0]
+    others = np.where(groups.n >= LEAST)[0]; others = others[~np.isin(others, list(mine) + list(no))]; have = np.zeros(groups.length, bool); have[groups.frame[groups.group == first]] = True; have[np.asarray(busy, int)] = True
+    if len(others): others = others[np.bincount(groups.group, have[groups.frame], groups.size)[others] == 0]
+    if not len(others): return None, []
+    x, clash = groups.compare(first, others); chance = np.zeros(groups.size); chance[others] = np.where(clash, 0, 1 / (1 + np.exp(-joiner(x)))); worth = chance * groups.n; worth[list(quiet)] = 0
+    total = np.bincount(groups.frame, worth[groups.group], groups.length); total[have] = 0
+    if total.max() <= 0: return None, []
+    at = int(total.argmax()); here = np.unique(groups.group[groups.frame == at]); here = here[chance[here] > 0]
+    return at, [(int(i), float(chance[i])) for i in here[np.argsort(-chance[here], kind="stable")][:show]]

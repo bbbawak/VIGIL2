@@ -1,8 +1,12 @@
 """Sorts everybody in an analysed recording into people to choose from. Runs on this computer and names nobody.
 
+between VIDEO OUT   {"step": seconds between samples, "count": n, "most": n} on stdin. Finds people halfway between every two samples, which keeps
+                    people apart where two samples are too far apart. Adds a line per picture to OUT, carries on where OUT ends, stops after "most"
 prepare VIDEO OUT   people on stdin: {"step": seconds between samples, "aspect": width/height, "people": [[sample, x0, y0, x1, y1, short track, long track], ...]}
                     writes OUT (numbers only) and prints progress, then {"groups": group of every person, in order}
-ask OUT             {"mine": [groups], "no": [groups], "busy": [samples], "show": n} on stdin; prints {"next": [[group, chance], ...]}
+ask OUT             {"mine": [groups], "no": [groups], "quiet": [groups], "busy": [samples], "show": n} on stdin
+                    prints {"at": the sample most worth asking about, "next": [[group, chance], ...] seen in it}
+                    with "pick": group, prints {"sure": [groups that clearly are the same person as mine and the pick]}
 """
 import json, os, re, subprocess, sys
 from pathlib import Path
@@ -10,7 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import licence_guard
-from player_groups import Groups, Joiner, adapt, join, kits, next_question, places
+from player_groups import Groups, Joiner, adapt, join, kits, next_tap, places, surely
 
 WIDTH, SHORTEST = 1280, 20
 
@@ -53,6 +57,28 @@ def pictures(source, gap):
     finally: child.kill(); child.wait()
 
 
+def between(source, out, say):
+    import importlib.util
+    from PIL import Image
+    licence_guard.refuse(); job = json.load(sys.stdin); step, count, out = job["step"], job["count"], Path(out)
+    text = out.read_bytes() if out.exists() else b""; text = text[:text.rfind(b"\n") + 1]; out.write_bytes(text); first = text.count(b"\n"); last = min(count, first + job["most"])
+    if first < last:
+        spec = importlib.util.spec_from_file_location("bridge", Path(__file__).with_name("detector-bridge.py")); bridge = importlib.util.module_from_spec(spec); spec.loader.exec_module(bridge)
+        detector = bridge.Detector(Path(os.environ["VIGIL2_DETECTOR_DIR"]), os.environ.get("VIGIL2_DETECTOR_DEVICE", "cpu")); n = first
+        # A steady rate, so a gap in the video repeats a picture and never shifts the ones after it.
+        child = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{(first + .5) * step:.3f}", "-i", source, "-an", "-sn", "-dn", "-vf", f"fps=1/{step}:round=up", "-frames:v", str(last - first), "-f", "image2pipe", "-c:v", "ppm", "pipe:1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        with out.open("a") as file:
+            try:
+                while n < last and (head := child.stdout.readline()):
+                    w, h = map(int, child.stdout.readline().split()); child.stdout.readline(); image = Image.frombytes("RGB", (w, h), child.stdout.read(w * h * 3))
+                    file.write(json.dumps([[round(v, 5) for v in (b[0] / w, b[1] / h, b[2] / w, b[3] / h)] + [round(s, 3)] for b, s in bridge.on_pitch(image, detector(image, ball=False)[0])[:100]], separators=(",", ":")) + "\n"); file.flush(); n += 1
+                    if n % 5 == 0: say({"done": n, "total": count})
+            finally: child.kill(); child.wait()
+            if n == first: file.write("[]\n" * (count - first)); last = count  # the video ends here
+            elif n < last: last = n
+    say({"done": last, "total": count, "ready": last >= count})
+
+
 def prepare(source, out, say):
     licence_guard.refuse(); job = json.load(sys.stdin); rows = np.array(job["people"], float); frame = rows[:, 0].astype(int); box = rows[:, 1:5]; piece, chain = (np.unique(rows[:, k], return_inverse=True)[1] for k in (5, 6))
     every = max(1, round(1 / job["step"])); model = Looks(os.environ["VIGIL2_LOOKS_DIR"], os.environ.get("VIGIL2_DETECTOR_DEVICE", "cpu")); last = int(frame.max())
@@ -78,11 +104,13 @@ def prepare(source, out, say):
 
 def ask(state):
     want = json.load(sys.stdin); z = np.load(state, allow_pickle=False); groups = Groups(*(z[k] for k in ("frame", "ground", "team", "shot", "look", "has", "kit", "group")))
-    return {"next": next_question(groups, Joiner(), want["mine"], want["no"], want.get("busy", []), want.get("show", 1))}
+    if want.get("pick") is not None: return {"sure": surely(groups, Joiner(), [want["pick"], *want["mine"]], want["no"], want.get("busy", []))}
+    at, people = next_tap(groups, Joiner(), want["mine"], want["no"], want.get("quiet", []), want.get("busy", []), want.get("show", 9)); return {"at": at, "next": people}
 
 
 if __name__ == "__main__":
     wire = sys.stdout; sys.stdout = sys.stderr
     def say(row): wire.write(json.dumps(row, separators=(",", ":"), allow_nan=False) + "\n"); wire.flush()
-    if sys.argv[1] == "prepare": prepare(sys.argv[2], sys.argv[3], say)
+    if sys.argv[1] == "between": between(sys.argv[2], sys.argv[3], say)
+    elif sys.argv[1] == "prepare": prepare(sys.argv[2], sys.argv[3], say)
     else: say(ask(sys.argv[2]))

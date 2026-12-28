@@ -11,7 +11,7 @@ Prerequisites: Node, FFmpeg and FFprobe, Python 3.11 or newer, and the model fil
 cd /path/to/VIGIL2
 npm ci
 python3 scripts/setup-local.py                       # private settings; keeps existing ones
-python3 scripts/setup-detector.py PLAYERS --ball FOLDER --ball-score N --device mps
+python3 scripts/setup-detector.py PLAYERS --ball FOLDER --ball-score N --ball-average N --device mps
 npm run typecheck
 npm run test:sport
 npm run verify:devices

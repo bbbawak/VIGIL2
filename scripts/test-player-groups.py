@@ -3,7 +3,7 @@ import sys, unittest
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
-from player_groups import Groups, Joiner, adapt, join, kits, next_question, places
+from player_groups import Groups, Joiner, adapt, join, kits, next_tap, places, surely
 
 
 def scene(people=6, samples=60, breaks=(20, 40), slide=0.0, cut=None):
@@ -21,11 +21,16 @@ def scene(people=6, samples=60, breaks=(20, 40), slide=0.0, cut=None):
 
 class Rules(unittest.TestCase):
     def test_same_picture_is_never_same_person(self):
-        g, who = scene(); join(g, lambda x: np.full(len(x), 9.))  # a joiner that wants to join everybody
+        g, who = scene(); join(g, lambda x: np.full(len(x), 9.), margin=-99.)  # a joiner that wants to join everybody
         for i in np.unique(g.group): self.assertEqual(len(np.unique(g.frame[g.group == i])), (g.group == i).sum())
 
     def test_unsure_joins_nothing(self):
-        g, _ = scene(); before = g.group.copy(); join(g, lambda x: np.full(len(x), 1.9)); self.assertTrue((g.group == before).all())
+        g, _ = scene(); before = g.group.copy(); join(g, lambda x: np.full(len(x), -.1)); self.assertTrue((g.group == before).all())
+
+    def test_a_join_must_beat_everybody_else_in_the_picture(self):
+        # Everybody looks equally likely to be everybody: high scores, but nobody stands out.
+        g, _ = scene(); before = g.group.copy(); join(g, lambda x: np.full(len(x), 5.)); self.assertTrue((g.group == before).all())
+        g, who = scene(); mine = int(g.group[(who == 0) & (g.frame < 20)][0]); self.assertEqual(surely(g, lambda x: np.full(len(x), 5.), [mine], []), [])
 
     def test_trained_joiner_reconnects_people_who_stand_still(self):
         g, who = scene(); join(g, Joiner())
@@ -34,12 +39,18 @@ class Rules(unittest.TestCase):
 
     def test_question_skips_no_mine_busy_and_same_time(self):
         g, who = scene(); mine = int(g.group[(who == 0) & (g.frame < 20)][0]); J = Joiner()
-        first = next_question(g, J, [mine], [])[0][0]; self.assertEqual(who[g.group == first][0], 0)
-        g, _ = scene(); again = next_question(g, J, [mine], [first]); self.assertTrue(again and again[0][0] not in (first, mine))
-        g, _ = scene(); asked = next_question(g, J, [mine], [], show=99); early = set(g.group[g.frame < 20]); self.assertFalse(early & {i for i, _ in asked})
-        g, _ = scene(); self.assertEqual(next_question(g, J, [mine], [], busy=np.arange(20, 60)), [])
+        at, first = next_tap(g, J, [mine], []); self.assertGreater(at, 20); self.assertEqual(who[g.group == first[0][0]][0], 0); self.assertEqual(len(first), 6); self.assertTrue(all(((g.group == i) & (g.frame == at)).any() for i, _ in first))
+        g, _ = scene(); _, again = next_tap(g, J, [mine], [first[0][0]]); self.assertFalse({first[0][0], mine} & {i for i, _ in again})
+        g, _ = scene(); self.assertEqual(len(next_tap(g, J, [mine], [], show=2)[1]), 2)
+        g, _ = scene(); self.assertEqual(next_tap(g, J, [mine], [], busy=np.arange(20, 60)), (None, []))
+        g, _ = scene(); self.assertEqual(next_tap(g, J, [mine], [], quiet=np.unique(g.group)), (None, []))
 
-    def test_no_player_no_question(self): self.assertEqual(next_question(scene()[0], Joiner(), [], []), [])
+    def test_sure_additions_are_the_same_person_and_respect_no(self):
+        g, who = scene(); mine = int(g.group[(who == 0) & (g.frame < 20)][0]); J = Joiner(); truth = {int(i): int(who[g.group == i][0]) for i in np.unique(g.group)}
+        sure = surely(g, J, [mine], []); self.assertTrue(sure); self.assertEqual({truth[i] for i in sure}, {0})
+        g, _ = scene(); self.assertNotIn(sure[0], surely(g, J, [mine], [sure[0]])); g, _ = scene(); self.assertEqual(surely(g, J, [mine], [], busy=np.arange(20, 60)), []); g, _ = scene(); self.assertLessEqual(len(surely(g, J, [mine], [], most=1)), 1)
+
+    def test_no_player_no_question(self): self.assertEqual(next_tap(scene()[0], Joiner(), [], []), (None, []))
 
     def test_moving_camera_keeps_the_ground_still(self):
         g, who = scene(breaks=(), slide=.002)

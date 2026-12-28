@@ -15,7 +15,7 @@ async function post(request: Request) {
   const where = { matchId: body.matchId as string, videoSourceId: body.videoSourceId as string, playerId: body.playerId as string };
   try {
     if (body.action === "next") return response(await galleryNext({ ...where, from: Number(body.from) || 0, group: typeof body.group === "number" ? body.group : undefined }));
-    if (body.action === "answer") answerGallery({ ...where, group: body.group, answer: body.answer });
+    if (body.action === "answer") answerGallery({ ...where, groups: body.groups, answer: body.answer, not: body.not });
     else if (body.action === "undo") undoGallery(where);
     else return response({ error: "Unknown action." }, 400);
     return response({ gallery: galleryView(where.matchId, where.videoSourceId, where.playerId) });

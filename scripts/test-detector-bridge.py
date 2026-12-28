@@ -14,6 +14,10 @@ class Tiles(unittest.TestCase):
             for x in range(0, w, 37):
                 for y in range(0, h, 37): self.assertTrue(any(v[0] <= x < v[2] and v[1] <= y < v[3] for v in views), (x, y))
 
+    def test_closer_close_ups_cover_the_whole_picture_too(self):
+        views = b.tiles(1920, 1080, grid=(4, 3)); self.assertEqual(len(views), 12); self.assertEqual(len(b.tiles(1080, 1920, grid=(4, 3))), 12)
+        self.assertTrue(all(any(v[0] <= x < v[2] and v[1] <= y < v[3] for v in views) for x in range(0, 1920, 37) for y in range(0, 1080, 37)))
+
 class Merge(unittest.TestCase):
     def test_the_same_person_seen_twice_is_one_box(self):
         self.assertEqual(len(b.merge([((100, 100, 140, 200), .9, WHOLE), ((101, 101, 141, 199), .8, (0, 0, 711, 584))], W, H)), 1)
@@ -44,6 +48,12 @@ class OnPitch(unittest.TestCase):
         self.assertEqual(b.on_pitch(Image.fromarray(a), [((880, 600, 920, 700), .9)]), [((880, 600, 920, 700), .9)])
 
 class Balls(unittest.TestCase):
+    def test_a_ball_both_levels_see_beats_one_only_a_single_level_sees(self):
+        ball, again, sock = (900, 500, 915, 515), (901, 501, 916, 516), (300, 700, 312, 712)
+        out = b.agree([[(ball, .8), (sock, .9)], [(again, .7)]])
+        self.assertEqual([r[0] for r in out], [ball, sock]); self.assertAlmostEqual(out[0][1], .75); self.assertAlmostEqual(out[1][1], .45)
+    def test_two_balls_apart_stay_two_and_nothing_stays_nothing(self):
+        self.assertEqual(len(b.agree([[((100, 100, 112, 112), .8)], [((130, 100, 142, 112), .8)]])), 2); self.assertEqual(b.agree([[], []]), [])
     def test_a_head_is_not_a_ball(self):
         import base64, io
         out = io.BytesIO(); ground((70, 110, 45)).save(out, "PNG")
