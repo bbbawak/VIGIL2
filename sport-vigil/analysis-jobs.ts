@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { atomicJson, withLocalFileLock } from "./atomic-files";
-import { extractJobFrame, probeVideo, sampleTimes } from "./decode";
+import { probeVideo, sampleTimes } from "./decode";
+import { closeFrameReader, readFrame } from "./frame-reader";
 import { mapDetectorFrame, type RawSportBox } from "./perception";
 import { processMatchVideo, type DetectBoxesFn, type ProcessMatchResult } from "./process";
 import { familyPath } from "./family";
@@ -63,7 +64,7 @@ function safeBoxes(boxes:RawSportBox[]):RawSportBox[]{
   const mapped=mapDetectorFrame({tSec:0,frameIndex:0,boxes:filtered});
   return [...mapped.players.map(x=>({bbox:x.bbox,confidence:x.confidence,className:x.className})),...mapped.balls.map(x=>({bbox:x.bbox!,confidence:x.confidence!,className:"sports ball"}))];
 }
-export async function runAnalysisBatch(videoSourceId:string,detect:DetectBoxesFn,batchSize=8,extract=extractJobFrame):Promise<JobView|undefined>{
+export async function runAnalysisBatch(videoSourceId:string,detect:DetectBoxesFn,batchSize=8,extract?:(source:string,atSecond:number)=>string|undefined):Promise<JobView|undefined>{
   if(!Number.isInteger(batchSize)||batchSize<1||batchSize>32)throw new Error("Invalid batch size");
   const file=jobPath(videoSourceId);const token=randomUUID();
   const job=withLocalFileLock(file,()=>{const row=load(file);if(!row||!(["QUEUED","RUNNING"].includes(row.status))||row.lease&&row.lease.until>Date.now())return undefined;
@@ -83,7 +84,7 @@ export async function runAnalysisBatch(videoSourceId:string,detect:DetectBoxesFn
       let boxes:RawSportBox[];
       if(existsSync(checkpoint))boxes=JSON.parse(readFileSync(checkpoint,"utf8"));
       else{
-        const imageB64=extract(source,t);if(!imageB64)throw new Error(`Cannot decode sample ${cursor+1}; retry or replace the video.`);
+        const imageB64=extract?extract(source,t):await readFrame(source,job.fingerprint,cursor,job.everySec);if(!imageB64)throw new Error(`Cannot decode sample ${cursor+1}; retry or replace the video.`);
         const output=await detect({atSecond:t,imageB64,videoPath:source});
         if(!Array.isArray(output))throw new Error("Detector temporarily unavailable; checkpoint retained.");
         boxes=safeBoxes(output);
@@ -92,6 +93,7 @@ export async function runAnalysisBatch(videoSourceId:string,detect:DetectBoxesFn
       if(!next)return getAnalysisJob(job.matchId,videoSourceId);
     }
     if(cursor===job.total){
+      closeFrameReader();
       // Final publication is guarded by the job lock. Pause/cancel must win before publication or observe COMPLETE.
       return await withLocalFileLock(file,()=>{
         const row=load(file);if(!row||row.id!==job.id||row.lease?.token!==token||row.status!=="RUNNING")return Promise.resolve(row?view(row):undefined);

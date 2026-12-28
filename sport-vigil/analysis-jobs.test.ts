@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,writeFileSync,rmSync} from "node:fs";
 import path from "node:path";
 import {tmpdir} from "node:os";
-import {it} from "node:test";
+import {after,it} from "node:test";
+import {closeFrameReader} from "./frame-reader";
 import {controlAnalysis,getAnalysisJob,queueAnalysis,queuedVideos,runAnalysisBatch} from "./analysis-jobs";
-import {writeSyntheticPitchClip} from "./decode";
+import {extractJobFrame,writeSyntheticPitchClip} from "./decode";
 import {seedAcademyRoster} from "./roster";
 import {createMatch} from "./match";
 import {saveMatchVideo} from "./uploads";
 import {getSportState,mutateSport,resetSportStoreForTests} from "./store";
 import {emptySportState} from "./types";
 import type {DetectBoxesFn} from "./process";
+after(closeFrameReader);
 const detect:DetectBoxesFn=async()=>[{className:'person',confidence:.9,bbox:[.1,.1,.2,.4],trackId:'not-trustworthy'}];
 const frame=()=>"data:image/jpeg;base64,stub";
 async function fixture(f:(x:{dir:string;matchId:string;videoId:string;source:string})=>Promise<void>){
@@ -47,4 +49,15 @@ it('dense quarter-second review publishes complete isolated samples without chan
  const job=queueAnalysis(matchId,videoId,.25);assert.equal(job.total,12);assert.equal(job.everySec,.25);
  const part=await runAnalysisBatch(videoId,detect,8,frame);assert.equal(part?.sampled,8);assert.equal(getSportState().detections.length,0);
  const complete=await runAnalysisBatch(videoId,detect,8,frame);assert.equal(complete?.status,'COMPLETE');assert.equal(getSportState().videoSources[0]?.coverage?.everySec,.25);assert.equal(getSportState().detections.length,12);
+}));
+
+it('the detector gets every picture once, in order, with its own time and the same bytes as before',async()=>fixture(async({matchId,videoId,source})=>{
+ const job=queueAnalysis(matchId,videoId,.25);const seen:{t:number;same:boolean}[]=[];
+ const checking:DetectBoxesFn=async({atSecond,imageB64})=>{seen.push({t:atSecond,same:imageB64===extractJobFrame(source,atSecond)});return detect({atSecond});};
+ let now=await runAnalysisBatch(videoId,checking,5);controlAnalysis(matchId,videoId,'pause');controlAnalysis(matchId,videoId,'resume');
+ // An outage throws away the picture that was read; the retry has to get the same one again.
+ now=await runAnalysisBatch(videoId,async()=>({unavailable:'offline'}),1);assert.equal(now?.sampled,5);
+ while(now?.status==='QUEUED')now=await runAnalysisBatch(videoId,checking,3);
+ assert.equal(now?.status,'COMPLETE');assert.deepEqual(seen.map(x=>x.t),Array.from({length:job.total},(_,i)=>i*.25));assert.ok(seen.every(x=>x.same));
+ assert.deepEqual(getSportState().detections.map(x=>x.tSec),seen.map(x=>x.t));
 }));
