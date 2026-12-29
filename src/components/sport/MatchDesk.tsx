@@ -6,6 +6,7 @@ import { smartFrame } from "@sport-vigil/smart-frame";
 import { jerseyReview } from "@sport-vigil/jersey-review";
 import { trackClaims, trackLabels, trackOwners } from "@sport-vigil/track-labels";
 import { AnalysisJobPanel } from "./AnalysisJobPanel";
+import { AstraReview } from "./AstraReview";
 import { CoachSignal } from "./CoachSignal";
 import { QuickLog, playLabel } from "./QuickLog";
 import { DeepReviewOverlay, DeepReviewPanel, useDeepReview } from "./DeepReview";
@@ -206,6 +207,7 @@ export function MatchDesk({ matchId }: { matchId: string }) {
           </div>
           {video?<AnalysisJobPanel key={video.id} matchId={matchId} videoSourceId={video.id} disabled={busy} onComplete={()=>act({action:"ensure"})}/>:null}
           {video?<DeepReviewPanel deep={deep} selected={selectedDetection} seek={seek} videoRef={videoRef}/>:null}
+          {video?<AstraReview key={video.id} matchId={matchId} videoSourceId={video.id} time={time} seek={seek}/>:null}
           {processNote ? <p className="sport-meta" style={{ marginTop: "0.6rem" }}>{processNote}</p> : null}
         </section>
 
