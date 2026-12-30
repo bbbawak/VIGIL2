@@ -15,7 +15,7 @@ export type DetectBoxesFn = (input: {
   atSecond: number;
   imageB64?: string;
   videoPath?: string;
-}) => Promise<RawSportBox[] | { unavailable: string }>;
+}) => Promise<RawSportBox[] | { unavailable: string; configurationBlocked?: boolean }>;
 
 export type ProcessMatchResult = {
   matchId: string;

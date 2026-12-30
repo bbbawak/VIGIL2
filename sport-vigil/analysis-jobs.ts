@@ -75,7 +75,7 @@ export async function runAnalysisBatch(videoSourceId:string,detect:DetectBoxesFn
   });
   if(!job)return undefined;
   const update=(fn:(row:Job)=>void)=>withLocalFileLock(file,()=>{const row=load(file);if(!row||row.id!==job.id||row.lease?.token!==token||row.status!=="RUNNING")return undefined;fn(row);write(file,row);return row;});
-  const release=(note:string)=>update(row=>{row.failures++;row.note=note;row.status=row.failures>=3?"FAILED":"QUEUED";delete row.lease;delete row.publishing;});
+  const release=(note:string,blocked=false)=>update(row=>{row.failures++;row.note=note;row.status=blocked||row.failures>=3?"FAILED":"QUEUED";delete row.lease;delete row.publishing;});
   try{
     const source=currentSource(job.matchId,job.videoSourceId).storagePath!;
     if(source!==job.source||fingerprint(source)!==job.fingerprint)throw new Error("Video changed; restart with the original recording.");
@@ -89,7 +89,11 @@ export async function runAnalysisBatch(videoSourceId:string,detect:DetectBoxesFn
       else{
         const imageB64=extract?extract(source,t):await readFrame(source,job.fingerprint,cursor,job.everySec);if(!imageB64)throw new Error(`Cannot decode sample ${cursor+1}; retry or replace the video.`);
         const output=await detect({atSecond:t,imageB64,videoPath:source});
-        if(!Array.isArray(output))throw new Error("Detector temporarily unavailable; checkpoint retained.");
+        if(!Array.isArray(output)){
+          // Configuration errors will not improve with retries. Preserve all prior checkpoints.
+          const failed=release(output.configurationBlocked?output.unavailable+" Checkpoint retained.":"Detector temporarily unavailable; checkpoint retained.",output.configurationBlocked===true);
+          return failed?view(failed):getAnalysisJob(job.matchId,videoSourceId);
+        }
         boxes=safeBoxes(output);
       }
       const next=update(row=>{if(fingerprint(source)!==job.fingerprint)throw new Error("Video changed during analysis");if((row.totalBoxes??0)+boxes.length>MAX_TOTAL_BOXES)throw new Error("Local analysis capacity exceeded; use shorter segments.");atomicJson(checkpoint,boxes);row.totalBoxes=(row.totalBoxes??0)+boxes.length;row.sampled=cursor+1;row.failures=0;row.lease={token,until:Date.now()+LEASE_MS};});

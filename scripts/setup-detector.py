@@ -60,9 +60,11 @@ if __name__ == "__main__":
     if a.players: copy(a.players.resolve(strict=True), TARGET / "players")
     if a.ball:
         copy(a.ball.resolve(strict=True), TARGET / "ball"); (TARGET / "ball/threshold.json").write_text(json.dumps({"score": a.ball_score}))
+    if not all((TARGET / "ball" / f).is_file() for f in (*FILES, "threshold.json")):
+        ap.error("The original trained ball model and calibrated threshold are required; provide --ball and --ball-score on first installation.")
     if a.ball_average is not None:
         file = TARGET / "ball/threshold.json"
         if not 0 <= a.ball_average < 1 or not file.is_file(): ap.error("--ball-average is from 0 to 1 and needs an installed ball model")
         file.write_text(json.dumps({"score": json.loads(file.read_text())["score"], **({"average": a.ball_average} if a.ball_average else {})}))
     configure({"SPORT_VIGIL_PYTHON": str(environment()), "VIGIL2_DETECTOR_DIR": str(TARGET), "VIGIL2_DETECTOR_DEVICE": a.device or setting("VIGIL2_DETECTOR_DEVICE") or "cpu"})
-    print("The detector is ready. Restart VIGIL2.")
+    print("Detector files and runtime configured. Run: source .env.pilot && npm run verify:detector. Restart VIGIL2 only after verification passes.")

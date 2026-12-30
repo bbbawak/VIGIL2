@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit --incremental false",
     "lint": "eslint src sport-vigil",
     "test:sport": "node --import tsx --test sport-vigil/*.test.ts",
+    "verify:detector": "node --import tsx scripts/probe-worker.ts",
     "verify:devices": "python3 scripts/test-device.py",
     "test:deep-review": "data/runtime-venv/bin/python scripts/test-deep-review.py",
     "test:pixels": "data/runtime-venv/bin/python scripts/test-follow-pixels.py",

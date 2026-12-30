@@ -28,3 +28,7 @@ test-results/
 *.sqlite*
 *.db
 *.webp
+
+# AI model weights belong in private local data/, not Git.
+*.safetensors
+*.bin

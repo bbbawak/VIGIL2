@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -17,6 +17,11 @@ async function withProgram(script: string, check: (dir: string) => Promise<void>
     const program = path.join(dir, "python");
     writeFileSync(program, `#!${process.execPath}\n${script}`);
     chmodSync(program, 0o700);
+    for (const name of ["players", "ball"]) {
+      mkdirSync(path.join(dir, name));
+      for (const file of ["config.json", "preprocessor_config.json", "model.safetensors"]) writeFileSync(path.join(dir, name, file), "{}");
+    }
+    writeFileSync(path.join(dir, "ball", "threshold.json"), '{"score":0.5}');
     Object.assign(process.env, { SPORT_VIGIL_PYTHON: program, VIGIL2_DETECTOR_DIR: dir });
     await check(dir);
   } finally {

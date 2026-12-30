@@ -61,3 +61,12 @@ it('the detector gets every picture once, in order, with its own time and the sa
  assert.equal(now?.status,'COMPLETE');assert.deepEqual(seen.map(x=>x.t),Array.from({length:job.total},(_,i)=>i*.25));assert.ok(seen.every(x=>x.same));
  assert.deepEqual(getSportState().detections.map(x=>x.tSec),seen.map(x=>x.t));
 }));
+
+it('a permanent detector configuration problem stops immediately and preserves checkpoints',async()=>fixture(async({matchId,videoId})=>{
+ queueAnalysis(matchId,videoId);await runAnalysisBatch(videoId,detect,1,frame);
+ const blocked=await runAnalysisBatch(videoId,async()=>({unavailable:"Missing ball model.",configurationBlocked:true}),1,frame);
+ assert.equal(blocked?.status,"FAILED");assert.equal(blocked?.sampled,1);assert.equal(blocked?.failures,1);assert.match(blocked?.note??"",/Missing ball model.*Checkpoint retained/);
+ assert.equal(getSportState().detections.length,0);
+ controlAnalysis(matchId,videoId,"resume");
+ assert.equal((await runAnalysisBatch(videoId,detect,8,frame))?.status,"COMPLETE");
+}));

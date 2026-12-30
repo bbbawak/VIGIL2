@@ -118,7 +118,19 @@ def main():
     import licence_guard; licence_guard.refuse()
     import torch
     spec = importlib.util.spec_from_file_location("vigil2_device", Path(__file__).with_name("inference-device.py")); chosen = importlib.util.module_from_spec(spec); spec.loader.exec_module(chosen)
-    detector = Detector(Path(os.environ["VIGIL2_DETECTOR_DIR"]).resolve(strict=True), chosen.resolve_device(os.environ.get("VIGIL2_DETECTOR_DEVICE") or os.environ.get("VIGIL2_INFERENCE_DEVICE", "cpu"), torch))
+    folder = Path(os.environ["VIGIL2_DETECTOR_DIR"]).resolve(strict=True)
+    # Full application analysis requires both models. Never treat a missing ball
+    # detector as a successful observation of an empty pitch.
+    for name in ("players", "ball"):
+        for filename in ("config.json", "preprocessor_config.json", "model.safetensors"):
+            if not (folder / name / filename).is_file():
+                raise RuntimeError(f"Missing {name} model files")
+    cut = json.loads((folder / "ball" / "threshold.json").read_text())
+    if not (isinstance(cut.get("score"), (int, float)) and not isinstance(cut["score"], bool) and 0 < cut["score"] < 1):
+        raise RuntimeError("Invalid ball threshold")
+    if "average" in cut and not (isinstance(cut["average"], (int, float)) and not isinstance(cut["average"], bool) and 0 <= cut["average"] < 1):
+        raise RuntimeError("Invalid ball average threshold")
+    detector = Detector(folder, chosen.resolve_device(os.environ.get("VIGIL2_DETECTOR_DEVICE") or os.environ.get("VIGIL2_INFERENCE_DEVICE", "cpu"), torch))
     while line := sys.stdin.buffer.readline(MAX_LINE + 1):
         if len(line) > MAX_LINE or not line.endswith(b"\n"): raise RuntimeError("Request too large or cut short")
         try:

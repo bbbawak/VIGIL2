@@ -12,6 +12,8 @@ cd /path/to/VIGIL2
 npm ci
 python3 scripts/setup-local.py                       # private settings; keeps existing ones
 python3 scripts/setup-detector.py PLAYERS --ball FOLDER --ball-score N --ball-average N --device mps
+source .env.pilot
+npm run verify:detector
 npm run typecheck
 npm run test:sport
 npm run verify:devices
@@ -25,6 +27,22 @@ PORT=3019 bash scripts/start-local.sh
 Open http://127.0.0.1:3019/login. Obtain the newly generated operator token privately from `.env.pilot` in your editor. Do not share it in chat. The launch script runs both the private web app and queue worker, stopping them on Ctrl+C.
 
 Device options: `VIGIL2_INFERENCE_DEVICE=cpu` (tested), `mps`, `cuda`, `cuda:N`. Change the value in the private config only after verifying the authorized device, environment and memory. Unsupported devices fail explicitly; no silent CPU fallback. No GPU throughput claim.
+
+## Detector recovery and readiness
+
+The public repository intentionally excludes model weights, private recordings and runtime credentials. A new checkout is **not an inference-ready installation** until the original player/ball models and Python runtime are provisioned. Copy the authorized model directories from the configured private machine; do not commit them or use an unrelated detector as a substitute.
+
+Both `data/models/dfine/players/` and `data/models/dfine/ball/` require `config.json`, `preprocessor_config.json` and `model.safetensors`. The ball folder also needs its original `threshold.json` (including calibrated score and average if used). Preserve those values, rather than guessing new ones. When restoring to a different computer use the appropriate explicit device (CPU, CUDA or MPS). If restoring a complete model directory directly, run `python3 scripts/setup-detector.py --device cpu` (or the supported device) after private setup to reinstall the exact Python dependencies and rewrite local paths.
+
+After configuration, run:
+
+```bash
+source .env.pilot
+npm run verify:detector                 # loads both models and actually runs inference on a synthetic frame
+npm run verify:detector -- /path/to/match.mp4  # the same verified detector on the first real frame
+```
+
+The detector reports `INFERENCE_WORKS` only after the local process returns a verified answer; this does not establish detection accuracy or correct identity. A missing prerequisite blocks Start analysis/Resume with a specific, safe message; video upload and playback remain available. An already queued job with missing configuration stops without discarding its checkpoints. Restore the original runtime/models, restart the services and resume the job. The UI checks that files are configured, not that inference is already proven. Import or device failures still require the live verification command. No fallback model or fabricated empty detection is used.
 
 ## Features and evidence boundaries
 
